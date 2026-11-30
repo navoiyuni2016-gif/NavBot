@@ -94,9 +94,10 @@ body[data-page=kiosk] .kiosk-grid .tile>span:last-child{flex:none;width:100%}
   body[data-page=tv] .tv .panel {
     --tv-panel-start:#f8f6e9;
     --tv-panel-end:#e8f4ef;
-    background:linear-gradient(125deg,var(--tv-panel-start),var(--tv-panel-end));
-    background-image:url('/assets/national-mosaic.svg'),linear-gradient(125deg,var(--tv-panel-start),var(--tv-panel-end));
-    background-size:180px 180px,auto;
+    --tv-panel-veil:#fff9e899;
+    background:linear-gradient(var(--tv-panel-veil),var(--tv-panel-veil)),
+      url('/assets/national-mosaic.svg') 0 0 / 180px 180px,
+      linear-gradient(125deg,var(--tv-panel-start),var(--tv-panel-end));
   }
 
   body[data-page=tv] .tv .current {
@@ -107,11 +108,11 @@ body[data-page=kiosk] .kiosk-grid .tile>span:last-child{flex:none;width:100%}
   html[data-theme=dark] body[data-page=tv] .tv .panel {
     --tv-panel-start:#152c3e;
     --tv-panel-end:#113a40;
+    --tv-panel-veil:#152c3e99;
   }
 
   html[data-theme=dark] body[data-page=tv] .current :is(.number,.target),
-  html[data-theme=dark] body[data-page=tv] .tv :is(.serving,.queue)>p,
-  html[data-theme=dark] body[data-page=tv] .tv-queue-page {
+  html[data-theme=dark] body[data-page=tv] .tv :is(.serving,.queue)>p {
     color:#e4f0fa;
   }
 }

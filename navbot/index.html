@@ -157,12 +157,12 @@ body[data-page=tv] .tv h2{font-size:clamp(14px,2.5vh,34px)}
 body[data-page=tv] #app{padding:2.5vh 2.5vw;background:#e6eff3}
 body[data-page=tv] .public-header{border-radius:12px;padding:1.3vh 1.5vw}
 body[data-page=tv] .public-main{padding:1.8vh 0 0}
-body[data-page=tv] .tv{gap:1.8vh;grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}
+body[data-page=tv] .tv{gap:1.8vh;grid-template-rows:minmax(0,1fr) clamp(110px,29vh,300px)}
 body[data-page=tv] .tv .panel{border:3px solid #476b81;box-shadow:0 3px 10px #12384e18}
 body[data-page=tv] .tv .current{border-color:#008b80}
 body[data-page=tv] .tv .chip{border:2px solid #639b9f;background:#eaf5f5;padding:.7vh .4vw;font-size:clamp(20px,4.2vh,58px)}
 body[data-page=tv] .tv .queue{gap:1vh 1vw;padding:1vh 1vw;overflow:hidden;align-content:start}
-body[data-page=tv] .tv-queue-page{flex-shrink:0;text-align:right;padding:0 1vw .6vh;font-size:clamp(12px,1.8vh,22px);font-weight:650;color:#36566a;line-height:1}
+body[data-page=tv] .tv-queue-more{float:right;font-variant-numeric:tabular-nums}
 body[data-page=tv] #tv-audio{flex-shrink:0;font-size:clamp(12px,1.5vw,20px);max-width:27vw;padding:8px 12px;background:#e7f8f3;color:#075448;border:2px solid #66c9b4}body[data-page=tv] #tv-audio[data-problem=true]{background:#fff1d6;color:#713e00;border-color:#d79433}
 .queue-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.queue-controls .helpbox{width:100%;margin:0}
 .request-statusline{gap:12px;align-items:center}.request-meta-item{display:flex;flex-direction:column;gap:4px;padding:9px 14px;border-left:2px solid #9bcfc8;min-width:180px;flex:1}.request-meta-item strong{font-size:15px;overflow-wrap:anywhere}.deadline-law-reference{margin:12px 0;font-size:14px;line-height:1.5}
@@ -172,7 +172,7 @@ body[data-page=tv] #tv-audio{flex-shrink:0;font-size:clamp(12px,1.5vw,20px);max-
 .kiosk-languages{display:flex;align-items:center;justify-content:center;gap:clamp(20px,5vw,70px);margin:24px auto 0;flex:none}.kiosk-languages button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:115px;padding:8px 16px;border:2px solid transparent;border-radius:16px;background:transparent;box-shadow:none}.kiosk-languages button img{width:100px;height:120px;object-fit:contain;filter:drop-shadow(0 4px 5px #102b4322)}.kiosk-languages button span{font-size:18px;font-weight:700;color:var(--ink)}.kiosk-languages button[aria-pressed=true]{background:#008f830c;border-color:var(--teal)}.kiosk-languages button:hover{background:#008f8315;border-color:var(--teal)}.kiosk-languages button:disabled{opacity:.5;cursor:wait}html[data-theme=dark] .kiosk-languages button{background:transparent}html[data-theme=dark] .kiosk-languages button span{color:var(--ink)}html[data-theme=dark] .kiosk-languages button[aria-pressed=true]{background:#16443f;border-color:#43cdb8}@media screen and (max-height:850px) and (min-width:741px){body[data-page=kiosk] .kiosk-choices{padding:8px 0}body[data-page=kiosk] .kiosk-grid .tile,body[data-page=kiosk] .kiosk-grid .tile:nth-child(n+4){min-height:20vh}.kiosk-languages{margin-top:14px}.kiosk-languages button img{width:60px;height:72px}.kiosk-languages button{padding:5px 14px}.kiosk-languages button span{font-size:16px}body[data-page=kiosk] .kiosk-title{margin:4px 0 12px}}@media(max-width:500px){.kiosk-languages{gap:10px;width:100%}.kiosk-languages button{min-width:0;flex:1;padding:7px 5px}.kiosk-languages button img{width:55px;height:66px}.kiosk-languages button span{font-size:14px}}@media print{.kiosk-languages{display:none!important}}
 </style></head><body><div id="app"></div><div id="toast" class="toast" role="status" hidden></div>
 <link rel="stylesheet" href="/assets/dashboard.css"><script src="/assets/dashboard.js?v=20261130"></script>
-<link rel="stylesheet" href="/assets/kiosk-design.css?v=20261130-2"><script src="/assets/kiosk-design.js"></script>
+<link rel="stylesheet" href="/assets/kiosk-design.css?v=20261130-4"><script src="/assets/kiosk-design.js"></script>
 <link rel="stylesheet" href="/assets/execution.css?v=20261130"><script src="/assets/execution.js?v=20261130-3"></script>
 <script src="/assets/i18n.js?v=20261130-3"></script>
 <script>
@@ -281,13 +281,21 @@ function resumeKioskPrinter(){try{const saved=JSON.parse(sessionStorage.getItem(
 
 function operatorLabel(item){return state.settings.operator_labels?.[String(item.operator)]?.[state.lang]||(state.lang===0?item.operator+'-operator':state.lang===1?item.operator+'-е окно':'counter '+item.operator)}
 function tvHeading(n){return state.settings.tv_titles?.[state.lang]?.[n]||tr(7+n)}
-function serving(q){return html`<section class="panel serving"><h2>${esc(tvHeading(1))}</h2>${q.serving.length?q.serving.map(t=>html`<div class="line target">${esc(operatorLabel(t))} · ${esc(number(t))}${queueDate(t)}</div>`).join(''):staticHTML('<p>—</p>')}</section>`}
-let tvQueueStarted=Date.now();
+const tvPanelMarkup=new WeakMap();
+function updateTVPanel(panel,markup){
+ if(tvPanelMarkup.get(panel)===markup)return;
+ panel.innerHTML=markup;
+ tvPanelMarkup.set(panel,markup);
+}
+function serving(q){return html`<h2>${esc(tvHeading(1))}</h2>${q.serving.length?q.serving.map(t=>html`<div class="line target">${esc(operatorLabel(t))} · ${esc(number(t))}${queueDate(t)}</div>`).join(''):staticHTML('<p>—</p>')}`}
 function queueDate(t){const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tashkent'}).format(new Date());return t.queue_day&&t.queue_day!==today?html`<small class="queue-date">${esc(t.queue_day==='legacy'?'Sana noma’lum':t.queue_day)}</small>`:''}
-function waiting(q){const pages=Math.max(1,Math.ceil(q.waiting.length/10)),page=Math.floor((Date.now()-tvQueueStarted)/8000)%pages,visible=q.waiting.slice(page*10,page*10+10);return html`<section class="panel waiting"><h2>${esc(tvHeading(2))}</h2><div class="queue">${q.waiting.length?visible.map(t=>html`<div class="chip">${esc(number(t))}${queueDate(t)}</div>`).join(''):staticHTML('<p>—</p>')}</div>${pages>1?html`<div class="tv-queue-page">${page+1} / ${pages}</div>`:''}</section>`}
-function tv(q){const id=q.current?.called??null;if(!$('.tv'))$('#content').innerHTML=html`<div class="tv"><section class="panel current"></section>${serving(q)}${waiting(q)}</div>`;
+function waiting(q){
+ const visible=q.waiting.slice(0,10),remaining=q.waiting.length-visible.length;
+ return html`<h2>${esc(tvHeading(2))}${remaining?html`<span class="tv-queue-more">+${remaining}</span>`:''}</h2><div class="queue">${visible.length?visible.map(t=>html`<div class="chip">${esc(number(t))}${queueDate(t)}</div>`).join(''):staticHTML('<p>—</p>')}</div>`;
+}
+function tv(q){const id=q.current?.called??null;if(!$('.tv'))$('#content').innerHTML=html`<div class="tv"><section class="panel current"></section><section class="panel serving"></section><section class="panel waiting"></section></div>`;
  const c=$('.current');if(id!==state.lastCall||!c.childElementCount){c.innerHTML=html`<h2>${esc(tvHeading(0))}</h2><div class="call-body"><div class="number">${q.current?esc(number(q.current)):'—'}${q.current?queueDate(q.current):''}</div>${q.current?html`<div class="target">→ ${esc(operatorLabel(q.current))}</div>`:''}</div>`;c.classList.remove('pulse');if(id!==null){void c.offsetWidth;c.style.setProperty('--blink',String(state.settings.blink_count??3));c.classList.add('pulse')}state.lastCall=id}
- if($('h2',c))$('h2',c).textContent=tvHeading(0);if($('.target',c)&&q.current)$('.target',c).textContent='→ '+operatorLabel(q.current);$('.serving').outerHTML=serving(q);$('.waiting').outerHTML=waiting(q);}
+ if($('h2',c))$('h2',c).textContent=tvHeading(0);if($('.target',c)&&q.current)$('.target',c).textContent='→ '+operatorLabel(q.current);updateTVPanel($('.serving'),serving(q));updateTVPanel($('.waiting'),waiting(q));}
 
 async function publicPoll(){try{const q=await api('/api/state?'+desk+','+state.after);state.after=q.last;if(state.page==='tv'){tv(q);speak(q.events||[])}else if(state.page==='tablo'){$('#content').innerHTML=html`<section class="desk-display"><h1>${esc(operatorLabel({operator:desk}))}</h1><div class="number">${q.desk?esc(number(q.desk)):'—'}${q.desk?queueDate(q.desk):''}</div></section>`}notice('')}catch(e){notice(tr(14))}setTimeout(publicPoll,700)}
 function shell(){document.body.dataset.page='private';app.innerHTML=html`<div class="shell"><aside class="sidebar">${brandLogo()}<div class="uni"><strong>${esc(universityShort())}</strong><br>${esc(state.settings.office[state.lang])}</div><nav id="menu"></nav><div class="bottom sidebar-footer"><div class="footer-wordmark" aria-label="NAVBOT"><span>NAV</span><span>BOT</span></div><p>Ma’lumot va xizmat ko‘rsatish tizimi</p><small>${esc((state.settings.footer_text||defaults.footer_text)[state.lang])}</small></div></aside><div class="workspace"><header class="topbar"><h2 id="work-title">${esc(userRoleName(state.user))} iş oynasi</h2><div class="row"><button id="notify-button" aria-label="Bildirişnomalar">${uiIcon('notifications','♧')} <span id="notify-count">0</span></button><button id="profile-button">${avatar(state.user)} ${esc(userRoleName(state.user))}</button><button id="logout">Çiqiş</button></div></header><main class="workmain"><div id="notice" class="notice" role="status"></div><div id="work"></div></main></div></div>`;
