@@ -89,3 +89,29 @@ body[data-page=kiosk] .kiosk-grid .tile .icon{width:48px;min-width:48px;height:4
 body[data-page=kiosk] .kiosk-grid .tile .icon svg{width:36px;height:36px}
 body[data-page=kiosk] .kiosk-grid .tile>span:last-child{flex:none;width:100%}
 }
+
+@media screen {
+  body[data-page=tv] .tv .panel {
+    --tv-panel-start:#f8f6e9;
+    --tv-panel-end:#e8f4ef;
+    background:linear-gradient(125deg,var(--tv-panel-start),var(--tv-panel-end));
+    background-image:url('/assets/national-mosaic.svg'),linear-gradient(125deg,var(--tv-panel-start),var(--tv-panel-end));
+    background-size:180px 180px,auto;
+  }
+
+  body[data-page=tv] .tv .current {
+    --tv-panel-start:#f1f8ee;
+    --tv-panel-end:#dff1ec;
+  }
+
+  html[data-theme=dark] body[data-page=tv] .tv .panel {
+    --tv-panel-start:#152c3e;
+    --tv-panel-end:#113a40;
+  }
+
+  html[data-theme=dark] body[data-page=tv] .current :is(.number,.target),
+  html[data-theme=dark] body[data-page=tv] .tv :is(.serving,.queue)>p,
+  html[data-theme=dark] body[data-page=tv] .tv-queue-page {
+    color:#e4f0fa;
+  }
+}

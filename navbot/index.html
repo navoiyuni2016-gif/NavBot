@@ -138,7 +138,7 @@ body[data-page=tv] .tv .panel{min-height:0;min-width:0;border:1px solid #c7dce1;
 body[data-page=tv] .tv h2{font-size:clamp(16px,2.5vh,34px);line-height:1.25;padding:1.5vh 1vw;background:#102d46;text-align:left;font-weight:650}
 body[data-page=tv] .tv .current{display:flex;flex-direction:column;border-color:#009b90}
 body[data-page=tv] .tv .current h2{background:#007e76}
-body[data-page=tv] .call-body{flex:1;min-height:0;padding:1vh 2vw;gap:1vh;flex-direction:column;flex-wrap:nowrap;background:linear-gradient(135deg,#f0fcf9,#fff)}
+body[data-page=tv] .call-body{flex:1;min-height:0;padding:1vh 2vw;gap:1vh;flex-direction:column;flex-wrap:nowrap}
 body[data-page=tv] .current .number{font-size:clamp(42px,12vh,160px);letter-spacing:-2px;color:#082f42}
 body[data-page=tv] .current .target{font-size:clamp(20px,4vh,54px);color:#007d73;line-height:1.1}
 body[data-page=tv] .tv .serving{overflow:auto}
@@ -160,7 +160,7 @@ body[data-page=tv] .public-main{padding:1.8vh 0 0}
 body[data-page=tv] .tv{gap:1.8vh;grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}
 body[data-page=tv] .tv .panel{border:3px solid #476b81;box-shadow:0 3px 10px #12384e18}
 body[data-page=tv] .tv .current{border-color:#008b80}
-body[data-page=tv] .tv .chip{border:2px solid #639b9f;background:#eaf5f5;padding:1vh .4vw;font-size:clamp(22px,4.8vh,65px)}
+body[data-page=tv] .tv .chip{border:2px solid #639b9f;background:#eaf5f5;padding:.7vh .4vw;font-size:clamp(20px,4.2vh,58px)}
 body[data-page=tv] .tv .queue{gap:1vh 1vw;padding:1vh 1vw;overflow:hidden;align-content:start}
 body[data-page=tv] .tv-queue-page{flex-shrink:0;text-align:right;padding:0 1vw .6vh;font-size:clamp(12px,1.8vh,22px);font-weight:650;color:#36566a;line-height:1}
 body[data-page=tv] #tv-audio{flex-shrink:0;font-size:clamp(12px,1.5vw,20px);max-width:27vw;padding:8px 12px;background:#e7f8f3;color:#075448;border:2px solid #66c9b4}body[data-page=tv] #tv-audio[data-problem=true]{background:#fff1d6;color:#713e00;border-color:#d79433}
@@ -172,9 +172,9 @@ body[data-page=tv] #tv-audio{flex-shrink:0;font-size:clamp(12px,1.5vw,20px);max-
 .kiosk-languages{display:flex;align-items:center;justify-content:center;gap:clamp(20px,5vw,70px);margin:24px auto 0;flex:none}.kiosk-languages button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:115px;padding:8px 16px;border:2px solid transparent;border-radius:16px;background:transparent;box-shadow:none}.kiosk-languages button img{width:100px;height:120px;object-fit:contain;filter:drop-shadow(0 4px 5px #102b4322)}.kiosk-languages button span{font-size:18px;font-weight:700;color:var(--ink)}.kiosk-languages button[aria-pressed=true]{background:#008f830c;border-color:var(--teal)}.kiosk-languages button:hover{background:#008f8315;border-color:var(--teal)}.kiosk-languages button:disabled{opacity:.5;cursor:wait}html[data-theme=dark] .kiosk-languages button{background:transparent}html[data-theme=dark] .kiosk-languages button span{color:var(--ink)}html[data-theme=dark] .kiosk-languages button[aria-pressed=true]{background:#16443f;border-color:#43cdb8}@media screen and (max-height:850px) and (min-width:741px){body[data-page=kiosk] .kiosk-choices{padding:8px 0}body[data-page=kiosk] .kiosk-grid .tile,body[data-page=kiosk] .kiosk-grid .tile:nth-child(n+4){min-height:20vh}.kiosk-languages{margin-top:14px}.kiosk-languages button img{width:60px;height:72px}.kiosk-languages button{padding:5px 14px}.kiosk-languages button span{font-size:16px}body[data-page=kiosk] .kiosk-title{margin:4px 0 12px}}@media(max-width:500px){.kiosk-languages{gap:10px;width:100%}.kiosk-languages button{min-width:0;flex:1;padding:7px 5px}.kiosk-languages button img{width:55px;height:66px}.kiosk-languages button span{font-size:14px}}@media print{.kiosk-languages{display:none!important}}
 </style></head><body><div id="app"></div><div id="toast" class="toast" role="status" hidden></div>
 <link rel="stylesheet" href="/assets/dashboard.css"><script src="/assets/dashboard.js?v=20261130"></script>
-<link rel="stylesheet" href="/assets/kiosk-design.css?v=20261130"><script src="/assets/kiosk-design.js"></script>
-<link rel="stylesheet" href="/assets/execution.css?v=20261130"><script src="/assets/execution.js?v=20261130"></script>
-<script src="/assets/i18n.js"></script>
+<link rel="stylesheet" href="/assets/kiosk-design.css?v=20261130-2"><script src="/assets/kiosk-design.js"></script>
+<link rel="stylesheet" href="/assets/execution.css?v=20261130"><script src="/assets/execution.js?v=20261130-3"></script>
+<script src="/assets/i18n.js?v=20261130-3"></script>
 <script>
 'use strict';
 const {t,fmt,html,staticHTML:baseStaticHTML}=window.NavI18n;
@@ -221,7 +221,7 @@ function localInput(value){const d=value?new Date(value):new Date(Date.now()+864
 function timeISO(value){if(!value)return '';return new Date(value).toISOString()}
 function serviceName(t,index=languages.indexOf(t.lang)){return t.service_name||state.catalog[t.section]?.[1]?.[t.service]?.[index<0?state.lang:index]||t.content||'—'}
 function userName(id){return state.users.find(u=>u.id===id)?.full_name||'—'}
-function statusBadge(status){const color={new:'gray',in_progress:'blue',returned:'red',pending_approval:'amber',closed:''}[status]||'';return html`<span class="badge ${color}">${esc(statusNames[status]||t(status))}</span>`}
+function statusBadge(status,label=statusNames[status]||t(status)){const color={new:'gray',in_progress:'blue',returned:'red',pending_approval:'amber',closed:''}[status]||'';return html`<span class="badge ${color}">${esc(label)}</span>`}
 function notice(message){const el=$('#notice');if(el)el.textContent=t(message||'')}
 function publicShell(){document.body.dataset.page=state.page;app.innerHTML=html`<header class="public-header">${brandLogo()}<div class="institution" id="brand"></div></header><main class="public-main"><div id="controls" class="controls"></div><div id="notice" class="notice" role="status"></div><div id="content"></div></main>`;publicTitle()}
 function universityShort(){return (state.settings.university_short||defaults.university_short)[state.lang]}

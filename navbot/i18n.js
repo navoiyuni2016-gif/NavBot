@@ -558,7 +558,7 @@ NavI18n.add([
 NavI18n.add([
 ['Ijro nazorati','Контроль исполнения','Execution monitor'],
 ['Ijroda','На исполнении','In execution'],
-['Tasdiqda','На согласовании','Pending approval'],
+['Izohlashda','На комментировании','Being commented on'],
 ['Jarayon bosqiçi','Этап процесса','Process stage'],
 ['Qabul qilindi','Принято','Received'],
 ['Mas’ul xodim','Ответственный сотрудник','Responsible staff'],
