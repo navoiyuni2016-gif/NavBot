@@ -177,7 +177,7 @@ def _release_valid(db,release):
 
 def _release_messages(db,link,release,batch,lang):
     if not _release_valid(db,release):return
-    text=card('✅ NAV-'+str(release['request_id']).zfill(4)+' · '+t('approved',lang),release['answer'])
+    text=card('✅ NAV-'+str(release['request_id']).zfill(4)+' · '+t('answered',lang),release['answer'])
     if release['result'] and release['result']!=release['answer']:text+='\n\n'+release['result']
     keyboard={'inline_keyboard':[[{'text':t('details',lang),'callback_data':'req:'+str(release['request_id'])},{'text':t('requests',lang),'callback_data':'list:1'}]]}
     _message(db,link['chat_id'],text,keyboard,batch,link,release['request_id'],approved=True)
@@ -244,6 +244,10 @@ def _request(db,link,request_id):
     return db.execute('SELECT * FROM requests WHERE id=? AND student_id=? AND deleted_at IS NULL',(request_id,link['student_id'])).fetchone()
 
 
+def student_status(row):
+    return {'new': 'received', 'closed': 'answered'}.get(row['status'], 'reviewing')
+
+
 def _list(db,link,page,lang,batch,tracking=False):
     total=db.execute('SELECT COUNT(*) FROM requests WHERE student_id=? AND deleted_at IS NULL',(link['student_id'],)).fetchone()[0]
     page=min(max(1,page),max(1,(total+4)//5))
@@ -252,10 +256,10 @@ def _list(db,link,page,lang,batch,tracking=False):
         _message(db,link['chat_id'],t('none',lang),_keyboard(db,lang),batch,link);return
     buttons=[];lines=[card('📍 '+t('track',lang).lstrip('📍 ') if tracking else t('requests',lang),t('choose_request' if tracking else 'your_requests',lang))]
     for row in rows:
-        released=db.execute('SELECT 1 FROM telegram_releases WHERE request_id=?',(row['id'],)).fetchone()
-        state=t('approved' if released else row['status'],lang)
+        status=student_status(row)
+        state=t(status,lang)
         label='NAV-'+str(row['id']).zfill(4)+' · '+_service(db,row,lang)
-        lines.append(label+'\n'+status_icon('approved' if released else row['status'])+' '+state+'\n📅 '+_date(row['created_at'])+' · '+t(row['channel'] if row['channel'] in ('phone','kiosk') else 'kiosk',lang))
+        lines.append(label+'\n'+status_icon(status)+' '+state+'\n📅 '+_date(row['created_at'])+' · '+t(row['channel'] if row['channel'] in ('phone','kiosk') else 'kiosk',lang))
         buttons.append([{'text':label[:80],'callback_data':('track:' if tracking else 'req:')+str(row['id'])}])
     paging=[]
     if page>1:paging.append({'text':t('previous',lang),'callback_data':('tracks:' if tracking else 'list:')+str(page-1)})
@@ -268,15 +272,14 @@ def _list(db,link,page,lang,batch,tracking=False):
 def _detail(db,link,row,lang,batch,tracking=False):
     release=db.execute('SELECT * FROM telegram_releases WHERE request_id=?',(row['id'],)).fetchone()
     title='NAV-'+str(row['id']).zfill(4)+' · '+_service(db,row,lang)
-    state=t('approved' if release else row['status'],lang)
+    if release and not _release_valid(db, release):release=None
+    status=student_status(row)
+    state=t(status,lang)
     if tracking:
-        stages=[('new',True),('assigned',row['status']!='new'),('prepared',row['status'] in ('pending_approval','closed')),('approved' if release else 'pending_approval',bool(release)),('delivered',delivery(db,row['id'])['state']=='sent')]
-        text=card(title,status_icon('approved' if release else row['status'])+' '+state)+'\n\n'+'\n'.join(('✅ ' if done else '🟠 ' if key=='pending_approval' and row['status']=='pending_approval' else '○ ')+t(key,lang) for key,done in stages)
-        text+='\n\n'+t('wait' if not release else 'approved',lang)
+        text=card(title,status_icon(status)+' '+state)
     else:
-        text=card(title,status_icon('approved' if release else row['status'])+' '+state+'\n📅 '+t('created',lang)+': '+_date(row['created_at']))+'\n\n'+(row['content'] or '')[:2000]
+        text=card(title,status_icon(status)+' '+state+'\n📅 '+t('created',lang)+': '+_date(row['created_at']))+'\n\n'+(row['content'] or '')[:2000]
         if row['deadline']:text+='\n'+t('deadline',lang)+': '+_date(row['deadline'])
-    if row['status']=='closed' and not release:text+='\n'+t('not_approved',lang)
     buttons=[[{'text':t('update' if tracking else 'track',lang),'callback_data':'track:'+str(row['id'])}]]
     if release:buttons.append([{'text':t('answer',lang),'callback_data':'ans:'+str(row['id'])}])
     buttons.append([{'text':t('back',lang),'callback_data':'list:1'}])

@@ -74,6 +74,21 @@ const { chromium } = require("playwright"),
     await page.locator('#dashboard-period').selectOption('12m');
     assert.equal(await page.locator('.dash-trend-panel .dash-column').count(),12);
     assert.match(await page.locator('#dashboard-period-caption').innerText(),/12/);
+    const academicBreakdown = await page.evaluate(() => {
+      const model = NavDashboard.model([
+        {student_id: '1', student: {faculty: 'Fakultet A', programme: 'Yo‘nalish A'}},
+        {student_id: '2', student: {faculty: '', programme: ''}},
+        {student_id: null, student: null},
+      ], []);
+      return {faculties: Object.fromEntries(model.faculties), programmes: Object.fromEntries(model.programmes)};
+    });
+    assert.deepEqual(academicBreakdown.faculties, {'Fakultet A': 1, 'Fakultet noma’lum': 1, 'Talaba biriktirilmagan': 1});
+    assert.deepEqual(academicBreakdown.programmes, {'Yo‘nalish A': 1, 'Yo‘nalish noma’lum': 1, 'Talaba biriktirilmagan': 1});
+    await page.locator('[data-filter=faculty]').selectOption('Filologiya (sinov)');
+    await page.locator('[data-filter=programme]').selectOption('Özbek tili');
+    assert.equal(await page.locator('[data-dashboard-metric=total] .value').innerText(),'1');
+    await page.locator('[data-filter=faculty]').selectOption('');
+    await page.locator('[data-filter=programme]').selectOption('');
     await page.locator('[data-filter=course]').selectOption('2-kurs');
     assert.equal(await page.locator('#dashboard-period').inputValue(),'12m');
     await page.setViewportSize({width:360,height:800});

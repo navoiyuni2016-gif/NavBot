@@ -7,7 +7,7 @@ window.NavDashboard = (() => {
     const d = new Date(value);
     return Number.isNaN(d.valueOf()) ? "" : dateFormat.format(d);
   };
-  let filters = { faculty: "", course: "" };
+  let filters = { faculty: "", programme: "", course: "" };
   const groups = (rows, key) =>
     Object.entries(
       rows.reduce((a, r) => {
@@ -16,7 +16,11 @@ window.NavDashboard = (() => {
         return a;
       }, Object.create(null)),
     ).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const faculty = (r) => r.student?.faculty || "Talaba biriktirilmagan",
+  const academicField = (r, key, missing) => !r.student_id && !r.student
+    ? "Talaba biriktirilmagan"
+    : r.student?.[key]?.trim() || missing;
+  const faculty = (r) => academicField(r, "faculty", "Fakultet noma’lum"),
+    programme = (r) => academicField(r, "programme", "Yo‘nalish noma’lum"),
     course = (r) =>
       r.student?.course ? `${r.student.course}-kurs` : "Kurs noma’lum";
   // Course order is academic, independent of request volume; unknown stays last.
@@ -31,6 +35,7 @@ window.NavDashboard = (() => {
     const rows = source.filter(
       (r) =>
         (!filters.faculty || faculty(r) === filters.faculty) &&
+        (!filters.programme || programme(r) === filters.programme) &&
         (!filters.course || course(r) === filters.course),
     );
     const today=day(now),year=Number(today.slice(0,4)),month=Number(today.slice(5,7));
@@ -55,6 +60,7 @@ window.NavDashboard = (() => {
         items:entry[1].map((names,service)=>[names[0],rows.filter(r=>r.section===section&&r.service===service).length])
       })),
       faculties: groups(rows, faculty),
+      programmes: groups(rows, programme),
       courses: courseGroups(rows),
       period,periodLabel:periodTitles[period],rangeFrom:keys[0]+(period==='12m'?'-01':''),rangeTo:today,
       daily:keys.map(key=>[key,counts.get(key)]),
@@ -92,7 +98,7 @@ window.NavDashboard = (() => {
     const ratio = m.total ? (m.closed / m.total) * 100 : 0;
     host.innerHTML = NavI18n.html`<div class="official-dashboard">
       <header class="dash-heading"><div><p>${esc(institution)}</p><h1>Faoliyat körsatkiçlari</h1><span>${day(Date.now())} · Toşkent vaqti</span></div><div class="dash-export"><button data-export="png">PNG yuklab oliş</button><button data-export="pdf">PDF yuklab oliş</button></div></header>
-      <div class="dash-filters"><label>Fakultet<select data-filter="faculty">${options("faculty", groups(source, faculty))}</select></label><label>Kurs<select data-filter="course">${options("course", courseGroups(source))}</select></label><label class="dash-period-label">Dinamika davri<select id="dashboard-period">${Object.entries(periodTitles).map(([value,label])=>`<option value="${value}" ${value===trendPeriod?'selected':''}>${esc(NavI18n.t(label))}</option>`).join('')}</select></label><span>${esc(NavI18n.t('Umumiy natijalar: barça sanalar'))}<br>${esc(NavI18n.t(m.periodLabel))}</span></div>
+      <div class="dash-filters"><label>Fakultet<select data-filter="faculty">${options("faculty", groups(source, faculty))}</select></label><label>Yo‘nalish<select data-filter="programme">${options("programme", groups(source, programme))}</select></label><label>Kurs<select data-filter="course">${options("course", courseGroups(source))}</select></label><label class="dash-period-label">Dinamika davri<select id="dashboard-period">${Object.entries(periodTitles).map(([value,label])=>`<option value="${value}" ${value===trendPeriod?'selected':''}>${esc(NavI18n.t(label))}</option>`).join('')}</select></label><span>${esc(NavI18n.t('Umumiy natijalar: barça sanalar'))}<br>${esc(NavI18n.t(m.periodLabel))}</span></div>
       <div class="dash-kpis">${labels.map(([name, key]) => `<article data-dashboard-metric="${key}" class="dash-kpi-${key}"><span>${esc(NavI18n.t(name))}</span><div class="dash-kpi-number"><strong class="value">${m[key]}</strong><small>ta</small></div><footer>${key === "closed" ? (m.total ? Math.round(ratio) : 0) + "% bajarilgan" : "Tanlangan kesim böyiça"}</footer></article>`).join("")}</div>
       <div class="dash-panels">
         <section><header><h2>Sohalar böyiça murojaatlar</h2><span class="dash-tag">Jami ${m.total} ta</span></header>${barChart(m.sections)}</section>
@@ -103,10 +109,11 @@ window.NavDashboard = (() => {
           true,
         )}</div></section>
         <section><header><h2>Fakultetlar kesimida</h2><span class="dash-tag">Murojaatlar soni</span></header>${barChart(m.faculties)}</section>
+        <section><header><h2>Yo‘nalishlar kesimida</h2><span class="dash-tag">Murojaatlar soni</span></header>${barChart(m.programmes)}</section>
         <section><header><h2>Kurslar kesimida</h2><span class="dash-tag">Murojaatlar soni</span></header>${barChart(m.courses, true)}</section>
       </div><p class="dash-foot">NAVBOT · Vakolatingiz doirasidagi ma’lumotlar · Jami ${m.total} ta murojaat</p><div role="status" id="dash-export-status"></div></div>`;
-    host.querySelector('#dashboard-period').onchange=event=>{trendPeriod=event.target.value;render(host,source,catalog,esc)};
-    host.querySelector('#dashboard-service-section').onchange=event=>{serviceSection=Number(event.target.value);render(host,source,catalog,esc)};
+    host.querySelector('#dashboard-period').onchange=event=>{trendPeriod=event.target.value;render(host,source,catalog,esc,institution)};
+    host.querySelector('#dashboard-service-section').onchange=event=>{serviceSection=Number(event.target.value);render(host,source,catalog,esc,institution)};
     host.querySelectorAll("[data-filter]").forEach(
       (el) =>
         (el.onchange = () => {
@@ -138,6 +145,7 @@ window.NavDashboard = (() => {
       ["Sohalar böyiça", m.sections],
       ...m.services.map(section=>[section.label+" · xizmatlar",section.items]),
       ["Fakultetlar kesimida", m.faculties],
+      ["Yo‘nalishlar kesimida", m.programmes],
       ["Kurslar kesimida", m.courses],
     ];
     const c = document.createElement("canvas");
@@ -161,6 +169,7 @@ window.NavDashboard = (() => {
     x.fillText(
       "Fakultet: " +
         (filters.faculty || "Barçasi") +
+        " · Yo‘nalish: " + (filters.programme || "Barçasi") +
         " · Kurs: " +
         (filters.course || "Barçasi"),
       60,

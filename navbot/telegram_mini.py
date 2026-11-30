@@ -68,26 +68,12 @@ def _language(db,chat_id):
     return row['lang'] if row and row['lang'] in LANGS else 'uz'
 
 
-def _time(db,request_id,actions):
-    params=','.join('?' for _ in actions)
-    row=db.execute('SELECT created_at FROM history WHERE request_id=? AND action IN ('+params+') ORDER BY id DESC LIMIT 1',(request_id,*actions)).fetchone()
-    return row['created_at'] if row else None
-
-
 def _request(db,link,row,lang,detail=False):
+    result={'id':row['id'],'number':'NAV-'+str(row['id']).zfill(4),'service':bot._service(db,row,lang),'status':bot.student_status(row),'channel':row['channel'],'created_at':row['created_at']}
+    if not detail:return result
     release=db.execute('SELECT * FROM telegram_releases WHERE request_id=? AND student_id=?',(row['id'],link['student_id'])).fetchone()
     if release and not bot._release_valid(db,release):release=None
-    result={'id':row['id'],'number':'NAV-'+str(row['id']).zfill(4),'service':bot._service(db,row,lang),'status':'approved' if release else row['status'],'channel':row['channel'],'created_at':row['created_at']}
-    if not detail:return result
-    state=row['status'];sent=bot.delivery(db,row['id'])['state']=='sent'
     result.update(content=row['content'],deadline=row['deadline'],answer=release['answer'] if release else None,result=release['result'] if release else None,files=[])
-    sent_at=db.execute("SELECT MAX(sent_at) FROM telegram_outbox WHERE request_id=? AND batch_key LIKE 'release:%' AND state='sent'",(row['id'],)).fetchone()[0]
-    result['timeline']=[
-        {'key':'new','done':True,'at':row['created_at']},
-        {'key':'assigned','done':state!='new','at':_time(db,row['id'],('assign',))},
-        {'key':'prepared','done':state in ('pending_approval','closed'),'at':row['answered_at']},
-        {'key':'approved','done':bool(release),'current':state=='pending_approval' and not release,'at':release['approved_at'] if release else _time(db,row['id'],('submit',))},
-        {'key':'delivered','done':sent,'at':sent_at if sent else None}]
     if release:
         for file_id in json.loads(release['attachment_ids']):
             file=db.execute('SELECT id,name,mime,size FROM attachments WHERE id=? AND request_id=?',(file_id,row['id'])).fetchone()

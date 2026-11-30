@@ -52,9 +52,11 @@ class TelegramMiniTests(TelegramBotTests):
         for page in (True,0,-1,'1'):
             with self.assertRaises(w.Problem):self.call('requests',page=page)
     def test_drafts_hidden_selected_files_only_and_no_internal_history(self):
-        self.link();row=self.pending()
+        self.link();received=self.request();row=self.pending()
+        self.assertEqual(self.call('request',id=received['id'])['request']['status'],'received')
+        with self.assertRaises(w.Problem):self.call('submit',content='Students can only track requests')
         draft=self.call('request',id=row['id'])['request']
-        self.assertIsNone(draft['answer']);self.assertEqual(draft['files'],[])
+        self.assertEqual(draft['status'],'reviewing');self.assertIsNone(draft['answer']);self.assertEqual(draft['files'],[])
         self.assertNotIn('APPROVED ANSWER',json.dumps(draft));self.assertNotIn('PRIVATE BASIS',json.dumps(draft));self.assertNotIn('INTERNAL NOTE',json.dumps(draft))
         import attachments,base64
         for name in ('internal.txt','approved.txt'):
@@ -63,7 +65,7 @@ class TelegramMiniTests(TelegramBotTests):
         self.action(row,'approve',result='Ready',telegram_attachment_ids=[selected])
         result=self.call('request',id=row['id'])['request']
         self.assertEqual(result['answer'],'APPROVED ANSWER');self.assertEqual([f['id'] for f in result['files']],[selected])
-        self.assertEqual(result['timeline'][3]['done'],True);self.assertEqual(result['timeline'][-1]['done'],False)
+        self.assertEqual(result['status'],'answered');self.assertNotIn('timeline',result)
         self.assertEqual(self.call('file',id=row['id'],file_id=selected)[0],b'approved.txt')
         with self.assertRaises(w.Problem):self.call('file',id=row['id'],file_id=internal)
     def test_deleted_inactive_and_revoked_links_are_rechecked_on_each_request(self):

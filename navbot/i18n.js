@@ -591,3 +591,11 @@ NavI18n.add([
  ['Ogohlantirish','Предупреждение','Warning'],
  ['Tekshirilmoqda…','Проверяется…','Checking…']
 ]);
+
+NavI18n.add([
+['Faol va yakunlangan ijrolar','Активные и завершённые обращения в работе','Active and completed execution cases'],
+['Yo‘nalish','Направление обучения','Programme'],
+['Yo‘nalishlar kesimida','По направлениям обучения','By programme'],
+['Fakultet noma’lum','Факультет не указан','Faculty unknown'],
+['Yo‘nalish noma’lum','Направление не указано','Programme unknown']
+]);

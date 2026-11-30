@@ -13,7 +13,7 @@ TEXT={
  'profile':('👤 Profilim','👤 Мой профиль','👤 My profile'),
  'help':('❓ Yordam','❓ Помощь','❓ Help'),
  'language':('🌐 Til','🌐 Язык','🌐 Language'),
- 'help_text':('Murojaatingizni xodim kelganingizda yoki telefon orqali rasmiylashtiradi. Botda o‘z murojaatlaringiz holatini kuzatasiz. Javob va tanlangan fayllar faqat rahbar tasdig‘idan keyin yuboriladi. Bog‘lash yoki kod uchun xodimga murojaat qiling.','Сотрудник оформляет обращение лично или по телефону. В боте можно отслеживать свои обращения. Ответ и выбранные файлы отправляются только после утверждения руководителем. Для привязки и кода обратитесь к сотруднику.','Staff register your request in person or by phone. Track your own requests here. Answers and selected files are sent only after approval. Contact staff for verification and a linking code.'),
+ 'help_text':('Arizalar telefon yoki Info KeyOS orqali qabul qilinadi. Botda murojaatlaringiz holati va javoblarini ko‘ring. Hisobni bog‘lash kodi uchun xodimga murojaat qiling.','Обращения принимаются по телефону или через Info KeyOS. В боте доступны статусы и ответы. Код для привязки выдаёт сотрудник.','Requests are accepted by phone or through Info KeyOS. Check statuses and answers in the bot. Contact staff for a linking code.'),
  'choose_language':('Tilni tanlang:','Выберите язык:','Choose your language:'),
  'choose_request':('Kuzatish uchun murojaatni tanlang:','Выберите обращение для отслеживания:','Choose a request to track:'),
  'your_requests':('Sizning murojaatlaringiz:','Ваши обращения:','Your requests:'),
@@ -25,6 +25,9 @@ TEXT={
  'back':('Ortga','Назад','Back'),
  'previous':('Oldingi','Предыдущая','Previous'),
  'next':('Keyingi','Следующая','Next'),
+ 'received':('Qabul qilindi','Принято','Received'),
+ 'reviewing':('Ko‘rib chiqilmoqda','На рассмотрении','Under review'),
+ 'answered':('Javob berildi','Ответ предоставлен','Answered'),
  'status':('Holat','Статус','Status'),
  'new':('Qabul qilindi','Принято','Received'),
  'in_progress':('Jarayonda','В работе','In progress'),
@@ -36,7 +39,7 @@ TEXT={
  'prepared':('Javob tayyorlandi','Ответ подготовлен','Answer prepared'),
  'delivery':('Talabaga yuboriladi','Отправка студенту','Delivery to student'),
  'delivered':('Talabaga yuborildi','Отправлено студенту','Delivered to student'),
- 'not_approved':('Yakuniy javob Telegram orqali yuborish uchun hali tasdiqlanmagan.','Итоговый ответ ещё не утверждён для отправки через Telegram.','The final answer has not been approved for Telegram delivery yet.'),
+ 'not_approved':('Javob hozircha mavjud emas.','Ответ пока недоступен.','The answer is not available yet.'),
  'wait':('Tasdiqlangach, javob shu yerga keladi.','После утверждения ответ придёт сюда.','Your answer will arrive here after approval.'),
  'update':('Holatni yangilash','Обновить статус','Refresh status'),
  'phone':('Telefon orqali','По телефону','By phone'),
@@ -63,12 +66,12 @@ TEXT.update({
  'app_open':('📲 NAVBOT ilovasini ochish','📲 Открыть NAVBOT','📲 Open NAVBOT'),
  'app_note':('Murojaatlar, jarayon va hujjatlarni qulay ko‘rinishda oching.','Откройте обращения, этапы и документы в удобном интерфейсе.','View your requests, progress and documents in one clear interface.'),
  'page':('Sahifa','Страница','Page'),
- 'help_text':('❓ NAVBOT · Yordam\n\n① Murojaatni rasmiylashtirish\nXodim murojaatingizni shaxsan yoki telefon orqali qabul qiladi.\n\n② Jarayonni kuzatish\n«Murojaatlarim» va «Jarayonni kuzatish» orqali holatni tekshiring.\n\n③ Javob va hujjatlar\nJavob va tanlangan fayllar faqat rahbar tasdig‘idan keyin yuboriladi.\n\n🔐 Hisobni bog‘lash kodi uchun xodimga murojaat qiling.','❓ NAVBOT · Помощь\n\n① Регистрация обращения\nСотрудник принимает обращение лично или по телефону.\n\n② Отслеживание\nПроверяйте статус через «Мои обращения» и «Отследить процесс».\n\n③ Ответ и документы\nОтвет и выбранные файлы отправляются только после утверждения руководителем.\n\n🔐 Обратитесь к сотруднику за кодом привязки.','❓ NAVBOT · Help\n\n① Register a request\nStaff accept your request in person or by phone.\n\n② Follow progress\nUse My requests or Track progress to check the status.\n\n③ Answers and documents\nAnswers and selected files are sent only after approval.\n\n🔐 Ask staff for an account linking code.'),
+
 })
 
 
 def status_icon(status):
-    return {'new':'🔵','in_progress':'🟡','returned':'🟠','pending_approval':'🟣','closed':'✅','approved':'✅'}.get(status,'▫️')
+    return {'received':'🔵','reviewing':'🟡','answered':'✅','new':'🔵','in_progress':'🟡','returned':'🟠','pending_approval':'🟣','closed':'✅','approved':'✅'}.get(status,'▫️')
 
 
 def card(title,body):

@@ -31,6 +31,16 @@ async function freePort(){const server=net.createServer();await new Promise(r=>s
  async function selectRequest(page,number){const row=page.locator('.request-row').filter({hasText:number});await row.waitFor({state:'attached'});if(await page.locator('#archive-back').isVisible())await page.locator('#archive-back').click();await row.click();await page.locator('.summary-banner').getByText(number,{exact:true}).waitFor()}
  const publicContext=await newContext();const kiosk=await publicContext.newPage(),tv=await publicContext.newPage(),tablo=await publicContext.newPage();
  await Promise.all([kiosk.goto(base+'/kiosk'),tv.goto(base+'/tv'),tablo.goto(base+'/tablo?id=1')]);
+ const backdrop=page=>page.locator('.public-main').evaluate(el=>{
+   const {backgroundColor,backgroundImage,backgroundSize}=getComputedStyle(el);
+   return {backgroundColor,backgroundImage,backgroundSize};
+ });
+ for(const theme of ['dark','light']){
+   await Promise.all([kiosk,tv].map(page=>page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme)));
+   const kioskBackdrop=await backdrop(kiosk);
+   assert.match(kioskBackdrop.backgroundImage,/national-mosaic/);
+   assert.deepEqual(await backdrop(tv),kioskBackdrop);
+ }
  await kiosk.locator('[data-kiosk-lang=uz]').click();await kiosk.locator('.tile').first().click();await kiosk.locator('.tile').first().click();await kiosk.locator('.receipt').waitFor({state:'attached'});
  const queue=await kiosk.locator('.receipt h2').innerText();
  const manager=await login('manager');
@@ -68,6 +78,14 @@ async function freePort(){const server=net.createServer();await new Promise(r=>s
  assert.equal(request.attachments.length,2);assert.equal(request.status,'closed');assert.equal(request.deadline,deadline);assert(request.closed_at);assert(request.answered_at);
  await manager.getByTestId('queue-finish').click();await tablo.locator('.number').getByText('—',{exact:true}).waitFor();
  await tv.waitForFunction(n=>!document.querySelector('#content').textContent.includes(n),queue,{timeout:10000});
+ await manager.locator('#menu [data-view=execution]').click();
+ await manager.locator('#execution-back').click();
+ await manager.locator('[data-execution-metric=closed]').click();
+ const completed=manager.locator('[data-execution-row]').filter({hasText:number});
+ await completed.waitFor();
+ assert.equal(await completed.locator('.execution-deadline-label').count(),0);
+ await completed.locator('[data-execution-open]').click();
+ await manager.locator('.summary-banner').getByText(number,{exact:true}).waitFor();
  await manager.locator('#menu [data-view=archive]').click();await selectRequest(manager,number);assert((await manager.locator('.timeline').innerText()).includes('Tarjima tekshirilsin'));
  const director=await login('director');await director.locator('#menu [data-view=report]').click();await director.locator('#report-result tbody tr').filter({hasText:number}).waitFor();
  assert((await director.locator('#report-result').innerText()).includes('Talabaga transkript berildi'));

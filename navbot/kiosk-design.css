@@ -40,9 +40,9 @@ body[data-page=kiosk] .kiosk-grid .tile .icon{box-sizing:border-box;align-self:c
 }
 /* Light national mosaic palette; dark mode uses the matching night palette. */
 @media screen {
-html:not([data-theme=dark]) body[data-page=kiosk] .public-header{background:#fffdf6;color:#123c53;border-bottom:3px solid #c7ad70;box-shadow:0 3px 15px #28465508}
+html:not([data-theme=dark]) body[data-page=kiosk] .public-header,html:not([data-theme=dark]) body[data-page=tv] .public-header{background:#fffdf6;color:#123c53;border-bottom:3px solid #c7ad70;box-shadow:0 3px 15px #28465508}
 html:not([data-theme=dark]) body[data-page=kiosk] .public-header .institution{color:#153d53}
-html:not([data-theme=dark]) body[data-page=kiosk] .public-main{background-color:#fbf8ef;background-image:linear-gradient(90deg,#f9f6eb11,#fffdf9e8 18%,#fffdf9ee 82%,#f9f6eb11),url('/assets/national-mosaic.svg');background-size:auto,180px 180px;color:#173e52}
+html:not([data-theme=dark]) body[data-page=kiosk] .public-main,html:not([data-theme=dark]) body[data-page=tv] .public-main,html:not([data-theme=dark]) body[data-page=tv] #app{background-color:#fbf8ef;background-image:linear-gradient(90deg,#f9f6eb11,#fffdf9e8 18%,#fffdf9ee 82%,#f9f6eb11),url('/assets/national-mosaic.svg');background-size:auto,180px 180px;color:#173e52}
 html:not([data-theme=dark]) body[data-page=kiosk] .public-main:before,html:not([data-theme=dark]) body[data-page=kiosk] .public-main:after{width:360px;height:480px;border-radius:50% 50% 4px 4px;border:2px solid #0f7d8d12;box-shadow:0 0 0 14px #ba955012,0 0 0 22px #0f7d8d08;background-image:url('/assets/national-mosaic.svg');opacity:.65}
 html:not([data-theme=dark]) body[data-page=kiosk] .public-main:before{top:auto;bottom:-200px;right:-180px}html:not([data-theme=dark]) body[data-page=kiosk] .public-main:after{bottom:-200px;left:-180px}
 html:not([data-theme=dark]) body[data-page=kiosk] .kiosk-title h1{color:#163c52;text-shadow:none}
@@ -70,8 +70,8 @@ html:not([data-theme=dark]) body[data-page=kiosk] .kiosk-title .kiosk-print-stat
 
 @media screen{
 html[data-theme=dark] body[data-page=kiosk]{--ink:#e4f0fa;--paper:#071e2e;--line:#31495d;--muted:#a3b8ca}
-html[data-theme=dark] body[data-page=kiosk] .public-main{background-color:#001929;background-image:linear-gradient(90deg,#00192922,#001929ed 18%,#001929f5 82%,#00192922),url('/assets/national-mosaic.svg');background-size:auto,180px 180px}
-html[data-theme=dark] body[data-page=kiosk] .public-header{background:#051c30;color:#f3f8ff;border-bottom:3px solid #426269}
+html[data-theme=dark] body[data-page=kiosk] .public-main,html[data-theme=dark] body[data-page=tv] .public-main,html[data-theme=dark] body[data-page=tv] #app{background-color:#001929;background-image:linear-gradient(90deg,#00192922,#001929ed 18%,#001929f5 82%,#00192922),url('/assets/national-mosaic.svg');background-size:auto,180px 180px}
+html[data-theme=dark] body[data-page=kiosk] .public-header,html[data-theme=dark] body[data-page=tv] .public-header{background:#051c30;color:#f3f8ff;border-bottom:3px solid #426269}
 html[data-theme=dark] body[data-page=kiosk] .public-header .institution{color:#e8f3ff}
 html[data-theme=dark] body[data-page=kiosk] .public-header .logo{color:#f3f8ff}
 html[data-theme=dark] body[data-page=kiosk] .public-main:before,html[data-theme=dark] body[data-page=kiosk] .public-main:after{background-image:url('/assets/national-mosaic.svg');opacity:.35}
