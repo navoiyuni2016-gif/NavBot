@@ -19,7 +19,14 @@ ITERATIONS = 260_000
 ROLES = ('admin', 'manager', 'executor', 'head', 'director')
 FIELDS = 'id,username,full_name,role,department,operator,must_change_password,employee_number'
 DATABASE_DEPARTMENT = 'Ma’lumotlar bazasi menejeri'
-ROLE_DEPARTMENTS = {'executor':'O‘quv bo‘limi','executor_international':'Xalqaro aloqalar bo‘limi','executor_hr':'Xodimlar bo‘limi','executor_database':DATABASE_DEPARTMENT}
+ROLE_DEPARTMENTS = {
+    'executor': 'O‘quv bo‘limi',
+    'executor_international': 'Xalqaro aloqalar bo‘limi',
+    'executor_hr': 'Xodimlar bo‘limi',
+    'executor_database': DATABASE_DEPARTMENT,
+    'executor_internships': 'Talabalar amaliyoti bo‘limi',
+    'executor_youth_affairs': 'Yoshlar bilan ishlash, ma’naviyat va ma’rifat bo‘limi',
+}
 ROLE_KEYS = ('admin','manager','head','director',*ROLE_DEPARTMENTS)
 DEMO_PASSWORD = 'Navbot-Test-2026!'
 

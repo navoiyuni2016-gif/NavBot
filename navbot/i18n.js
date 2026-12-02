@@ -78,6 +78,8 @@ O‘quv bo‘limi|Учебный отдел|Academic affairs office
 Xalqaro aloqalar bo‘limi|Отдел международных связей|International relations office
 Xodimlar bo‘limi|Отдел кадров|Human resources office
 Ma’lumotlar bazasi menejeri|Менеджер базы данных|Database manager
+Talabalar amaliyoti bo‘limi|Отдел студенческой практики|Student Internships Department
+Yoshlar bilan ishlash, ma’naviyat va ma’rifat bo‘limi|Отдел по работе с молодёжью, духовности и просвещению|Department of Youth Affairs, Spirituality and Enlightenment
 Xodim raqami|Номер сотрудника|Staff number
 Parolni körsatiş|Показать пароль|Show password
 Parolni yashiriş|Скрыть пароль|Hide password

@@ -41,6 +41,21 @@ class RoleSwitchAcceptance(WorkflowAcceptance):
         self.set_roles(admin,'head',['head'])
         self.assertEqual(head.request('/api/profile/role',{'role':'director'})[0],401)
 
+    def test_head_can_use_both_new_department_roles_after_assignment(self):
+        admin = self.client('admin')
+        departments = {
+            'executor_internships': 'Talabalar amaliyoti bo‘limi',
+            'executor_youth_affairs': 'Yoshlar bilan ishlash, ma’naviyat va ma’rifat bo‘limi',
+        }
+        result, _ = self.set_roles(admin, 'head', ['head', *departments])
+        self.assertEqual(result[0], 200, result)
+        head = self.client('head')
+        for role, department in departments.items():
+            user = self.ok(head, '/api/profile/role', {'role': role})['user']
+            self.assertEqual(user['role'], 'executor')
+            self.assertEqual(user['department'], department)
+            self.assertEqual(head.request('/api/admin/users')[0], 403)
+
     def test_grants_validation_manager_operator_and_normal_accounts(self):
         admin=self.client('admin')
         self.assertEqual(self.set_roles(admin,'head',['head','admin'])[0][0],403)
