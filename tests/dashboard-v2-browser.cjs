@@ -98,6 +98,25 @@ const { chromium } = require("playwright"),
     assert.deepEqual(academicBreakdown.courses, [['2-kurs', 1], ['Kurs noma’lum', 1], ['Talaba biriktirilmagan', 1], ['Çek olib murojaat qilmagan', 1]]);
     assert.equal(Object.keys(academicBreakdown.faculties).at(-1), 'Çek olib murojaat qilmagan');
     assert.equal(Object.keys(academicBreakdown.programmes).at(-1), 'Çek olib murojaat qilmagan');
+    const atBoundary = await page.evaluate(() => {
+      const now = Date.parse('2026-12-14T12:00:00Z');
+      const rows = [
+        {created_at:'2026-12-13T12:00:00.001Z'},
+        {created_at:'2026-12-13T12:00:00.000Z'},
+        {created_at:'2026-12-12T12:00:00.000Z', student_id:'1', student:{faculty:'Fakultet A', programme:'Yo‘nalish A', course:2}},
+        {created_at:'invalid-date'},
+        {created_at:'2026-12-14T11:59:00Z', history:[{action:'queue_no_show'}]},
+      ];
+      const before = NavDashboard.model(rows, [], '7d', now-1);
+      const after = NavDashboard.model(rows, [], '7d', now);
+      return {before: Object.fromEntries(before.faculties), after: Object.fromEntries(after.faculties),
+        courses: after.courses, programmes: Object.fromEntries(after.programmes), total: after.total};
+    });
+    assert.deepEqual(atBoundary.before, {'Fakultet A':1, 'Talaba biriktirilmagan':3, 'Çek olib murojaat qilmagan':1});
+    assert.deepEqual(atBoundary.after, {'Fakultet A':1, 'Talaba biriktirilmagan':2, 'Çek olib murojaat qilmagan':2});
+    assert.deepEqual(atBoundary.programmes, {'Yo‘nalish A':1, 'Talaba biriktirilmagan':2, 'Çek olib murojaat qilmagan':2});
+    assert.deepEqual(atBoundary.courses, [['2-kurs',1],['Talaba biriktirilmagan',2],['Çek olib murojaat qilmagan',2]]);
+    assert.equal(atBoundary.total,5);
     await page.locator('[data-filter=faculty]').selectOption('Filologiya (sinov)');
     await page.locator('[data-filter=programme]').selectOption('Özbek tili');
     assert.equal(await page.locator('[data-dashboard-metric=total] .value').innerText(),'1');

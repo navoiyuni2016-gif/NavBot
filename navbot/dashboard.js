@@ -24,18 +24,23 @@ window.NavDashboard = (() => {
     return groups(rows, key).sort(([a], [b]) => rank(a) - rank(b));
   };
   const isUnlinked = (r) => !r.student_id && !r.student;
-  const unlinkedCategory = (r) => r.history?.some(event => event.action === "queue_no_show")
-    ? noShowLabel()
-    : unlinkedLabel();
-  const academicField = (r, key, missing) => isUnlinked(r)
-    ? unlinkedCategory(r)
-    : r.student?.[key]?.trim() || missing;
-  const faculty = (r) => academicField(r, "faculty", "Fakultet noma’lum"),
-    programme = (r) => r.programme_name || academicField(r, "programme", "Yo‘nalish noma’lum"),
-    course = (r) =>
-      isUnlinked(r) ? unlinkedCategory(r) : r.student?.course ? `${r.student.course}-kurs` : "Kurs noma’lum";
+  const unlinkedWaitMs = 24 * 60 * 60 * 1000;
+  function academicKeys(now) {
+    const unlinkedCategory = (r) => r.history?.some(event => event.action === "queue_no_show")
+      || now - Date.parse(r.created_at) >= unlinkedWaitMs
+      ? noShowLabel()
+      : unlinkedLabel();
+    const academicField = (r, key, missing) => isUnlinked(r)
+      ? unlinkedCategory(r)
+      : r.student?.[key]?.trim() || missing;
+    return {
+      faculty: r => academicField(r, "faculty", "Fakultet noma’lum"),
+      programme: r => r.programme_name || academicField(r, "programme", "Yo‘nalish noma’lum"),
+      course: r => isUnlinked(r) ? unlinkedCategory(r) : r.student?.course ? `${r.student.course}-kurs` : "Kurs noma’lum",
+    };
+  }
   // Show courses in academic order, then unknown courses and unlinked requests.
-  const courseGroups = (rows) => academicGroups(rows, course).sort(([a], [b]) => {
+  const courseGroups = (rows, course) => academicGroups(rows, course).sort(([a], [b]) => {
     const rank = (name) => /^\d+-kurs$/.test(name) ? Number.parseInt(name, 10) : Infinity;
     return rank(a) - rank(b) || 0;
   });
@@ -43,6 +48,7 @@ window.NavDashboard = (() => {
   const periodTitles={'7d':'Oxirgi 7 kun','30d':'Oxirgi 30 kun (1 oy)','12m':'Oxirgi 12 oy (1 yil)'};
   function model(source, catalog, period=trendPeriod, now=Date.now()) {
     if(!Object.prototype.hasOwnProperty.call(periodTitles,period))period='7d';
+    const {faculty,programme,course} = academicKeys(now);
     const rows = source.filter(
       (r) =>
         (!filters.faculty || faculty(r) === filters.faculty) &&
@@ -72,7 +78,7 @@ window.NavDashboard = (() => {
       })),
       faculties: academicGroups(rows, faculty),
       programmes: academicGroups(rows, programme),
-      courses: courseGroups(rows),
+      courses: courseGroups(rows, course),
       period,periodLabel:periodTitles[period],rangeFrom:keys[0]+(period==='12m'?'-01':''),rangeTo:today,
       daily:keys.map(key=>[key,counts.get(key)]),
     };
@@ -84,7 +90,17 @@ window.NavDashboard = (() => {
     ["Keçikkan", "overdue"],
   ];
   function render(host, source, catalog, esc, institution="ToşDÖTAU · Registrator ofisi") {
-    const m = model(source, catalog);
+    const now = Date.now();
+    const {faculty,programme,course} = academicKeys(now);
+    const filterGroups = {
+      faculty: academicGroups(source, faculty),
+      programme: academicGroups(source, programme),
+      course: courseGroups(source, course),
+    };
+    for (const [filter, items] of Object.entries(filterGroups)) {
+      if (filters[filter] && !items.some(([name]) => name === filters[filter])) filters[filter] = "";
+    }
+    const m = model(source, catalog, trendPeriod, now);
     document.body.classList.add("dashboard-screen");
     const colors = ["#8374ff", "#2bd36f", "#69d7fa", "#da8dff", "#ffbd36"];
     const barChart = (items, vertical = false) => {
@@ -109,7 +125,7 @@ window.NavDashboard = (() => {
     const ratio = m.total ? (m.closed / m.total) * 100 : 0;
     host.innerHTML = NavI18n.html`<div class="official-dashboard">
       <header class="dash-heading"><div><p>${esc(institution)}</p><h1>Faoliyat körsatkiçlari</h1><span>${day(Date.now())} · Toşkent vaqti</span></div><div class="dash-export"><button data-export="png">PNG yuklab oliş</button><button data-export="pdf">PDF yuklab oliş</button></div></header>
-      <div class="dash-filters"><label>Fakultet<select data-filter="faculty">${options("faculty", academicGroups(source, faculty))}</select></label><label>Yo‘nalish<select data-filter="programme">${options("programme", academicGroups(source, programme))}</select></label><label>Kurs<select data-filter="course">${options("course", courseGroups(source))}</select></label><label class="dash-period-label">Dinamika davri<select id="dashboard-period">${Object.entries(periodTitles).map(([value,label])=>`<option value="${value}" ${value===trendPeriod?'selected':''}>${esc(NavI18n.t(label))}</option>`).join('')}</select></label><span>${esc(NavI18n.t('Umumiy natijalar: barça sanalar'))}<br>${esc(NavI18n.t(m.periodLabel))}</span></div>
+      <div class="dash-filters"><label>Fakultet<select data-filter="faculty">${options("faculty", filterGroups.faculty)}</select></label><label>Yo‘nalish<select data-filter="programme">${options("programme", filterGroups.programme)}</select></label><label>Kurs<select data-filter="course">${options("course", filterGroups.course)}</select></label><label class="dash-period-label">Dinamika davri<select id="dashboard-period">${Object.entries(periodTitles).map(([value,label])=>`<option value="${value}" ${value===trendPeriod?'selected':''}>${esc(NavI18n.t(label))}</option>`).join('')}</select></label><span>${esc(NavI18n.t('Umumiy natijalar: barça sanalar'))}<br>${esc(NavI18n.t(m.periodLabel))}</span></div>
       <div class="dash-kpis">${labels.map(([name, key]) => `<article data-dashboard-metric="${key}" class="dash-kpi-${key}"><span>${esc(NavI18n.t(name))}</span><div class="dash-kpi-number"><strong class="value">${m[key]}</strong><small>ta</small></div><footer>${key === "closed" ? (m.total ? Math.round(ratio) : 0) + "% bajarilgan" : "Tanlangan kesim böyiça"}</footer></article>`).join("")}</div>
       <div class="dash-panels">
         <section><header><h2>Sohalar böyiça murojaatlar</h2><span class="dash-tag">Jami ${m.total} ta</span></header>${barChart(m.sections)}</section>
