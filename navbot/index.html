@@ -627,14 +627,55 @@ function mountUtilities(){
 }
 document.addEventListener('click',event=>document.querySelectorAll('.utility-menu[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false}));
 document.addEventListener('keydown',event=>{if(event.key==='Escape')document.querySelectorAll('.utility-menu[open]').forEach(menu=>{menu.open=false;menu.querySelector('summary').focus()})});
+let cancelLanguageRestore=()=>{};
 function changeLanguage(language){
  if(state.page==='kiosk'&&(state.busy||state.pending!==null||kioskPrinting))return;
  if(language===NavI18n.language)return;
- const fields=[...document.querySelectorAll('#work input,#work textarea,#work select,#login-form input')].filter(el=>el.name||el.id).map(el=>({form:el.form?.id,name:el.name,id:el.id,value:el.value,checked:el.checked,files:el.files?[...el.files]:null}));
+ cancelLanguageRestore();
+ const pending=new Set([...document.querySelectorAll('#work input,#work textarea,#work select,#login-form input')]
+  .filter(el=>el.id||el.form?.id&&el.name)
+  .map(el=>({form:el.form?.id,name:el.name,id:el.id,type:el.type,value:el.value,checked:el.checked,files:el.files?[...el.files]:null})));
  NavI18n.setLanguage(language);state.lang=languages.indexOf(language);state.detailVersion=null;
- const restore=()=>{for(const saved of fields){const form=saved.form?document.getElementById(saved.form):null;const el=saved.id?document.getElementById(saved.id):form?.elements.namedItem(saved.name);if(!el||el.dataset.restored==='yes')continue;if(saved.files&&saved.files.length){const transfer=new DataTransfer();saved.files.forEach(f=>transfer.items.add(f));el.files=transfer.files}else if(el.type!=='file')el.value=saved.value;el.checked=saved.checked;el.dataset.restored='yes';if(el.tagName==='SELECT'||(el.type==='file'&&el.id==='logo-file'))el.dispatchEvent(new Event('change',{bubbles:true}))}};
- const observer=new MutationObserver(restore);observer.observe(app,{childList:true,subtree:true});setTimeout(()=>observer.disconnect(),1800);
- if(['kiosk'].includes(state.page)){kiosk();mountUtilities()}else if(!state.user){login()}else{const view=state.view;const operation=state.operation;shell();navigate(view);if(operation&&chosen()?.id===operation.request_id&&chosen().status!=='closed')actionForm(operation.action,chosen())}restore();
+ const restore=()=>{
+  for(const saved of pending){
+   const form=saved.form?document.getElementById(saved.form):null;
+   const checkable=saved.type==='checkbox'||saved.type==='radio';
+   const el=saved.id?document.getElementById(saved.id):Array.from(form?.elements||[]).find(
+    input=>input.name===saved.name&&(!checkable||input.value===saved.value));
+   if(!el)continue;
+   pending.delete(saved);
+   if(saved.files?.length){
+    const transfer=new DataTransfer();
+    saved.files.forEach(file=>transfer.items.add(file));
+    el.files=transfer.files;
+    if(el.id==='logo-file')el.dispatchEvent(new Event('change',{bubbles:true}));
+   }else if(checkable){
+    el.checked=saved.checked;
+   }else if(el.tagName==='SELECT'){
+    if(el.value!==saved.value&&Array.from(el.options).some(option=>option.value===saved.value)){
+     el.value=saved.value;
+     el.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+   }else if(el.type!=='file'){
+    el.value=saved.value;
+   }
+  }
+  if(!pending.size)cancelLanguageRestore();
+ };
+ const observer=new MutationObserver(restore);
+ const timer=setTimeout(()=>cancelLanguageRestore(),1800);
+ cancelLanguageRestore=()=>{
+  observer.disconnect();clearTimeout(timer);cancelLanguageRestore=()=>{};
+ };
+ observer.observe(app,{childList:true,subtree:true});
+ if(state.page==='kiosk'){kiosk();mountUtilities()}
+ else if(!state.user){login()}
+ else{
+  const view=state.view,operation=state.operation;
+  shell();navigate(view);
+  if(operation&&chosen()?.id===operation.request_id&&chosen().status!=='closed')actionForm(operation.action,chosen());
+ }
+ restore();
 }
 function fileSelectionLabel(input){const names=[...input.files].slice(0,3).map(f=>f.name).join(', ');return input.files.length>3?names+' … '+fmt('{count} ta fayl',{count:input.files.length}):names}
 function decorateFileInputs(){document.querySelectorAll('input[type=file]').forEach(input=>{if(!input._fileControl){const wrap=document.createElement('span');wrap.className='file-control';const button=document.createElement('button');button.type='button';button.textContent=t('Faylni tanlang');const label=document.createElement('span');label.className='muted';wrap.append(button,label);input.after(wrap);input.classList.add('accessible-file-input');button.onclick=()=>input.click();input.addEventListener('change',()=>{label.textContent=input.files.length?fileSelectionLabel(input):t('Fayl tanlanmagan')});input._fileControl={button,label}}const {label,button}=input._fileControl;if(button.textContent!==t('Faylni tanlang'))button.textContent=t('Faylni tanlang');const text=input.files.length?fileSelectionLabel(input):t('Fayl tanlanmagan');if(label.textContent!==text)label.textContent=text})}

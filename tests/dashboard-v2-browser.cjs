@@ -74,6 +74,16 @@ const { chromium } = require("playwright"),
     await page.locator('#dashboard-period').selectOption('12m');
     assert.equal(await page.locator('.dash-trend-panel .dash-column').count(),12);
     assert.match(await page.locator('#dashboard-period-caption').innerText(),/12/);
+    await page.locator('#dashboard-service-section').selectOption('1');
+    for (const lang of ['ru','en','uz']) {
+      await page.locator('#language-menu summary').click();
+      await page.locator(`[data-ui-lang="${lang}"]`).click();
+      await page.locator(`html[lang="${lang}"]`).waitFor({state:'attached'});
+      assert.equal(await page.locator('#dashboard-period').inputValue(),'12m');
+      assert.equal(await page.locator('#dashboard-service-section').inputValue(),'1');
+      assert.equal(await page.locator('[data-dashboard-metric=total] .value').innerText(),'1');
+    }
+    await page.locator('#dashboard-service-section').selectOption('0');
     const academicBreakdown = await page.evaluate(() => {
       const model = NavDashboard.model([
         {student_id: '1', student: {faculty: 'Fakultet A', programme: 'Yo‘nalish A', course: 2}},
