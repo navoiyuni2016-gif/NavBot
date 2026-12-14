@@ -25,9 +25,10 @@ window.NavDashboard = (() => {
   };
   const isUnlinked = (r) => !r.student_id && !r.student;
   const unlinkedWaitMs = 24 * 60 * 60 * 1000;
-  function academicKeys(now) {
+  const visibleOnDashboard = (row, now) =>
+    !isUnlinked(row) || now - Date.parse(row.created_at) >= unlinkedWaitMs;
+  function academicKeys() {
     const unlinkedCategory = (r) => r.history?.some(event => event.action === "queue_no_show")
-      || now - Date.parse(r.created_at) >= unlinkedWaitMs
       ? noShowLabel()
       : unlinkedLabel();
     const academicField = (r, key, missing) => isUnlinked(r)
@@ -48,9 +49,10 @@ window.NavDashboard = (() => {
   const periodTitles={'7d':'Oxirgi 7 kun','30d':'Oxirgi 30 kun (1 oy)','12m':'Oxirgi 12 oy (1 yil)'};
   function model(source, catalog, period=trendPeriod, now=Date.now()) {
     if(!Object.prototype.hasOwnProperty.call(periodTitles,period))period='7d';
-    const {faculty,programme,course} = academicKeys(now);
+    const {faculty,programme,course} = academicKeys();
     const rows = source.filter(
       (r) =>
+        visibleOnDashboard(r, now) &&
         (!filters.faculty || faculty(r) === filters.faculty) &&
         (!filters.programme || programme(r) === filters.programme) &&
         (!filters.course || course(r) === filters.course),
@@ -91,11 +93,12 @@ window.NavDashboard = (() => {
   ];
   function render(host, source, catalog, esc, institution="ToşDÖTAU · Registrator ofisi") {
     const now = Date.now();
-    const {faculty,programme,course} = academicKeys(now);
+    const {faculty,programme,course} = academicKeys();
+    const visible = source.filter(row => visibleOnDashboard(row, now));
     const filterGroups = {
-      faculty: academicGroups(source, faculty),
-      programme: academicGroups(source, programme),
-      course: courseGroups(source, course),
+      faculty: academicGroups(visible, faculty),
+      programme: academicGroups(visible, programme),
+      course: courseGroups(visible, course),
     };
     for (const [filter, items] of Object.entries(filterGroups)) {
       if (filters[filter] && !items.some(([name]) => name === filters[filter])) filters[filter] = "";
