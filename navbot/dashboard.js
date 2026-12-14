@@ -17,19 +17,22 @@ window.NavDashboard = (() => {
       }, Object.create(null)),
     ).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const unlinkedLabel = () => NavI18n.t("Talaba biriktirilmagan");
+  const pendingLinkLabel = () => NavI18n.t("Talaba biriktirilishi kutilmoqda");
   const noShowLabel = () => NavI18n.t("Çek olib murojaat qilmagan");
   const academicGroups = (rows, key) => {
-    const tail = [unlinkedLabel(), noShowLabel()];
+    const tail = [pendingLinkLabel(), unlinkedLabel(), noShowLabel()];
     const rank = name => tail.indexOf(name);
     return groups(rows, key).sort(([a], [b]) => rank(a) - rank(b));
   };
   const isUnlinked = (r) => !r.student_id && !r.student;
   const unlinkedWaitMs = 24 * 60 * 60 * 1000;
   function academicKeys(now) {
-    const unlinkedCategory = (r) => r.history?.some(event => event.action === "queue_no_show")
-      || now - Date.parse(r.created_at) >= unlinkedWaitMs
-      ? noShowLabel()
-      : unlinkedLabel();
+    const unlinkedCategory = (r) => {
+      if (r.history?.some(event => event.action === "queue_no_show")) return noShowLabel();
+      return now - Date.parse(r.created_at) >= unlinkedWaitMs
+        ? unlinkedLabel()
+        : pendingLinkLabel();
+    };
     const academicField = (r, key, missing) => isUnlinked(r)
       ? unlinkedCategory(r)
       : r.student?.[key]?.trim() || missing;
