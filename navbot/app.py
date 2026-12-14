@@ -56,6 +56,7 @@ DEFAULT_SETTINGS = {
     'voice_templates': ['{navbat}. Iltimos, {operator}-operator oynasiga öting.',
                         'Номер {navbat}, подойдите к окну номер {operator}.',
                         'Ticket {navbat}, please proceed to counter {operator}.'],
+    'programme_names': {},
     'receipt_footer': ['Navbatingizni TVda kuzating', 'Следите за очередью на экране', 'Watch the queue display'],
     'section_routes': routing.DEFAULT_ROUTES,
     'branding': {'system_logo': None, 'kiosk_logo': None, 'icons': {}},
@@ -85,6 +86,13 @@ def save_settings(db, user, data):
         raise w.Problem('Sozlama maydonlarini tekşiring')
     result = settings(db)
     result.update(incoming)
+    programme_names = result['programme_names']
+    if (not isinstance(programme_names, dict) or len(programme_names) > 10000 or
+        any(not re.fullmatch(r'[0-9]{8}', code) or not isinstance(name,str) or
+            not 1 <= len(name.strip()) <= 250 or any(ord(c)<32 for c in name)
+            for code,name in programme_names.items())):
+        raise w.Problem('Yo‘nalish şifri yoki nomini tekşiring')
+    result['programme_names'] = {code:name.strip() for code,name in programme_names.items()}
     def translations(value):
         return isinstance(value, list) and len(value) == 3 and all(isinstance(s, str) and 0 < len(s) <= 1000 for s in value)
     for key in ('university', 'university_short', 'footer_text', 'office', 'receipt_footer', 'voice_templates'):
@@ -185,6 +193,11 @@ def mutate(db, path, data, user):
         return student_registry.set_status(db, user, data)
     if path == '/api/admin/students/preview':
         return student_registry.preview(db, user, data)
+    if path == '/api/admin/roles':
+        w.need(user, ('admin',))
+        role = auth.create_executor_role(db, data.get('name'))
+        w.audit(db,user,'executor_role_create',role)
+        return {'role_departments':auth.role_departments(db)}
     if path == '/api/admin/user/action':
         return account_admin.change(db, user, data)
     if path == '/api/profile/photo':

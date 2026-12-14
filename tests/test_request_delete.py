@@ -24,6 +24,26 @@ class DeleteAcceptance(WorkflowAcceptance):
         self.assertEqual(self.remove(admin,targets)[0],200)
         self.assertEqual(self.targets(admin),[])
         self.assertEqual(self.ok(admin,'/api/me')['user']['role'],'admin')
+    def test_unlinked_cleanup_rejects_linked_and_incomplete_selection(self):
+        admin = self.client('admin')
+        linked = self.ok(self.client('manager'), '/api/request/create', {
+            'key': str(uuid4()), 'channel': 'phone', 'section': 0, 'service': 0,
+            'lang': 'uz', 'hemis_id': '100000000001', 'identity_confirmed': True,
+            'content': 'Keep this linked request',
+        })['request']
+        self.ticket()
+        self.ticket()
+        targets = self.targets(admin)
+        unlinked = [target for target in targets if target['id'] != linked['id']]
+        for selection, expected in ((targets, 409), (unlinked[:1], 409), (unlinked, 200)):
+            status, _, _ = admin.request('/api/admin/requests/delete', {
+                'targets': selection, 'password': 'Navbot-Test-2026!',
+                'reason': 'Remove only unlinked requests', 'confirm_count': len(selection),
+                'scope': 'unlinked',
+            })
+            self.assertEqual(status, expected)
+        self.assertEqual([target['id'] for target in self.targets(admin)], [linked['id']])
+
     def test_clear_preserves_students_users_settings_audio_and_counter(self):
         ticket=self.ticket();admin=self.client('admin');targets=self.targets(admin)
         students=self.ok(admin,'/api/students');users=self.ok(admin,'/api/users');settings=self.ok(admin,'/api/settings')

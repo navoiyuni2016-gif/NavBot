@@ -25,9 +25,28 @@ ROLE_DEPARTMENTS = {
     'executor_hr': 'Xodimlar bo‘limi',
     'executor_database': DATABASE_DEPARTMENT,
     'executor_internships': 'Talabalar amaliyoti bo‘limi',
+    'executor_masters': 'Magistratura bo‘limi',
     'executor_youth_affairs': 'Yoshlar bilan ishlash, ma’naviyat va ma’rifat bo‘limi',
 }
-ROLE_KEYS = ('admin','manager','head','director',*ROLE_DEPARTMENTS)
+
+
+def role_departments(db):
+    return ROLE_DEPARTMENTS | dict(db.execute('SELECT role_key, name FROM custom_executor_roles ORDER BY role_key'))
+
+
+def create_executor_role(db, name):
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 150 or any(ord(c) < 32 for c in name):
+        raise AuthError('Rol nomini tekşiring')
+    name = name.strip()
+    def normalized(value):
+        return value.casefold().translate(str.maketrans("‘’ʻʼ", "''''"))
+
+    if any(normalized(name) == normalized(value) for value in (*role_departments(db).values(), *ROLES)):
+        raise AuthError('Bu rol nomi mavjud', 409)
+    key = 'executor_custom_' + secrets.token_hex(8)
+    db.execute('INSERT INTO custom_executor_roles(role_key,name) VALUES (?,?)', (key,name))
+    return {'key': key, 'name': name}
+
 DEMO_PASSWORD = 'Navbot-Test-2026!'
 
 
@@ -48,6 +67,7 @@ def _user(db, user_id):
     row = _one(db, f'SELECT {FIELDS} FROM users WHERE id=? AND id NOT IN (SELECT user_id FROM user_account_states)', (user_id,))
     if row:
         row['must_change_password'] = bool(row['must_change_password'])
+        row['role_departments'] = role_departments(db)
         row['allowed_roles'] = allowed_roles(db,row)
     return row
 
@@ -93,6 +113,7 @@ def initialize(db, demo=False):
             user_id INTEGER PRIMARY KEY REFERENCES users(id),
             state TEXT NOT NULL CHECK(state IN ('inactive','deleted'))
         );
+        CREATE TABLE IF NOT EXISTS custom_executor_roles(role_key TEXT PRIMARY KEY,name TEXT NOT NULL UNIQUE);
         CREATE TABLE IF NOT EXISTS user_role_grants(user_id INTEGER NOT NULL REFERENCES users(id),role_key TEXT NOT NULL,PRIMARY KEY(user_id,role_key));
         CREATE TABLE IF NOT EXISTS sessions (
             token_hash TEXT PRIMARY KEY,
@@ -140,31 +161,37 @@ def users(db):
     return result
 
 
-def role_key(user):
+def role_key(user, departments):
     if user['role']=='executor':
-        return next((key for key,department in ROLE_DEPARTMENTS.items() if department==user['department']),'executor')
+        return next((key for key,department in departments.items() if department==user['department']),'executor')
     return user['role']
 
 
 def allowed_roles(db,user):
+    departments = user.get('role_departments') if isinstance(user,dict) else None
+    if departments is None:
+        departments = role_departments(db)
+    keys = ('admin','manager','head','director',*departments)
     if user['role']=='admin':
-        return list(ROLE_KEYS)
-    base=role_key(user)
+        return list(keys)
+    base=role_key(user, departments)
     if user['role']!='head':
         return [base]
     grants=[r[0] for r in db.execute('SELECT role_key FROM user_role_grants WHERE user_id=?',(user['id'],))]
-    return [key for key in ROLE_KEYS if key!='admin' and (key==base or key in grants)]
+    return [key for key in keys if key!='admin' and (key==base or key in grants)]
 
 
-def validate_roles(data):
+def validate_roles(db,data):
     base=data.get('role')
     department=data.get('department')
-    base_key=next((key for key,value in ROLE_DEPARTMENTS.items() if value==department),'executor') if base=='executor' else base
+    departments = role_departments(db)
+    keys = ('admin','manager','head','director',*departments)
+    base_key = role_key({'role':base,'department':department}, departments)
     roles=data.get('allowed_roles',[base_key])
-    if not isinstance(roles,list) or not all(isinstance(key,str) and key in ROLE_KEYS for key in roles) or len(set(roles))!=len(roles):
+    if not isinstance(roles,list) or not all(isinstance(key,str) and key in keys for key in roles) or len(set(roles))!=len(roles):
         raise AuthError('Ruxsat etilgan rollarni tekşiring')
     if base=='admin':
-        return list(ROLE_KEYS)
+        return list(keys)
     if 'admin' in roles or base!='head' and any(key!=base_key for key in roles):
         raise AuthError('Bu hisobga qöşimça rol beriş mumkin emas',403)
     return list(dict.fromkeys([base_key,*roles]))
@@ -175,7 +202,7 @@ def save_roles(db,user_id,roles):
     db.executemany('INSERT INTO user_role_grants VALUES (?,?)',[(user_id,key) for key in roles])
 
 
-def account_fields(data):
+def account_fields(db,data):
     if not isinstance(data, dict):
         raise AuthError('Noto‘g‘ri foydalanuvchi')
     username = data.get('username')
@@ -189,7 +216,7 @@ def account_fields(data):
         raise AuthError('F.I.Sh. kiritilishi kerak (150 belgigacha)')
     if not isinstance(department, str) or not 1 <= len(department.strip()) <= 150:
         raise AuthError('Bo‘lim kiritilishi kerak (150 belgigacha)')
-    roles = validate_roles(data)
+    roles = validate_roles(db,data)
     operator = data.get('operator')
     if operator in ('', None):
         operator = None
@@ -210,7 +237,7 @@ def account_fields(data):
 
 def create_user(db, data):
     """Create one account with a temporary password; caller authorizes admin."""
-    username, name, role, department, operator, employee_number = account_fields(data)
+    username, name, role, department, operator, employee_number = account_fields(db,data)
     password = data.get('password')
     _validate_password(password)
     try:
@@ -219,7 +246,7 @@ def create_user(db, data):
             VALUES (?,?,?,?,?,?,1,?)''', (username.lower(), name.strip(), role, department.strip(), operator, _hash(password), employee_number)).lastrowid
     except sqlite3.IntegrityError as error:
         raise AuthError('Login, operator yoki xodim raqami allaqachon mavjud', 409) from error
-    save_roles(db,user_id,validate_roles(data))
+    save_roles(db,user_id,validate_roles(db,data))
     return _user(db, user_id)
 
 
@@ -249,12 +276,13 @@ def current(db, cookie_header):
     if not user:
         return None
     user['base_role']=user['role']
-    base_key=role_key(user)
+    departments=user['role_departments']
+    base_key=role_key(user,departments)
     key=session['active_role'] if session['active_role'] in user['allowed_roles'] else base_key
     user['active_role']=key
-    user['role']='executor' if key in ROLE_DEPARTMENTS else key
-    if key in ROLE_DEPARTMENTS and (user['base_role']!='executor' or key!=base_key):
-        user['department']=ROLE_DEPARTMENTS[key]
+    user['role']='executor' if key in departments else key
+    if key in departments and (user['base_role']!='executor' or key!=base_key):
+        user['department']=departments[key]
     return user
 
 

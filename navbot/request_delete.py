@@ -4,6 +4,9 @@ import workflow as w
 
 def remove(db, user, data):
     w.need(user, ('admin',))
+    scope=data.get('scope')
+    if scope not in (None,'unlinked'):
+        raise w.Problem('Öçirish turini tekşiring')
     targets=data.get('targets')
     reason=w.text(data,'reason',1000,True)
     if (not isinstance(targets,list) or not 1<=len(targets)<=10000 or
@@ -17,7 +20,14 @@ def remove(db, user, data):
         row=w.get_request(db,user,target['id'])
         if row['version']!=target['version']:
             raise w.Problem('Ariza özgargan. Yangilab qayta urinib köring',409)
+        if scope == 'unlinked' and (row['student_id'] or row['student_snapshot']):
+            raise w.Problem('Talaba biriktirilgan. Röyxatni yangilang',409)
         rows.append(row)
+    if scope == 'unlinked':
+        count = db.execute("""SELECT COUNT(*) FROM requests WHERE deleted_at IS NULL
+            AND COALESCE(student_id,'')='' AND COALESCE(student_snapshot,'')=''""").fetchone()[0]
+        if count != len(rows):
+            raise w.Problem('Röyxat özgargan. Yangilab qayta urinib köring',409)
     stamp=w.now()
     for row in rows:
         if row['ticket_id'] and db.execute("SELECT 1 FROM sqlite_master WHERE name='kiosk_print_jobs'").fetchone():
@@ -31,5 +41,5 @@ def remove(db, user, data):
         db.execute("UPDATE requests SET deleted_at=?,student_id=NULL,student_snapshot=NULL,content='',note='',manager_id=NULL,assignee_id=NULL,department='',deadline=NULL,internal_basis='',legal_basis='',answer='',result='',unresolved_reason='',answered_at=NULL,closed_at=NULL,status='closed',updated_at=?,version=version+1 WHERE id=?",(stamp,stamp,row['id']))
         if row['ticket_id']:
             db.execute("UPDATE tickets SET status='done',operator=NULL,called=NULL WHERE id=?",(row['ticket_id'],))
-    w.audit(db,user,'requests_delete',{'request_ids':sorted(seen),'count':len(rows),'reason':reason})
+    w.audit(db,user,'requests_delete',{'request_ids':sorted(seen),'count':len(rows),'reason':reason,'scope':scope or 'selected'})
     return {'deleted':len(rows)}

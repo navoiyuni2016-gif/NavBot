@@ -602,3 +602,9 @@ NavI18n.add([
 ['Fakultet noma’lum','Факультет не указан','Faculty unknown'],
 ['Yo‘nalish noma’lum','Направление не указано','Programme unknown']
 ]);
+
+NavI18n.add([
+['Magistratura bo‘limi','Отдел магистратуры','Master’s Studies Department'],
+['Nomi kiritilmagan','Название не указано','Name unavailable'],
+['Çek olib murojaat qilmagan','Взял талон, но не обратился','Took a ticket without approaching staff']
+]);

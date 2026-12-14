@@ -79,11 +79,14 @@ const { chromium } = require("playwright"),
         {student_id: '1', student: {faculty: 'Fakultet A', programme: 'Yo‘nalish A'}},
         {student_id: '2', student: {faculty: '', programme: ''}},
         {student_id: null, student: null},
+        {student_id: null, student: null},
       ], []);
       return {faculties: Object.fromEntries(model.faculties), programmes: Object.fromEntries(model.programmes)};
     });
-    assert.deepEqual(academicBreakdown.faculties, {'Fakultet A': 1, 'Fakultet noma’lum': 1, 'Talaba biriktirilmagan': 1});
-    assert.deepEqual(academicBreakdown.programmes, {'Yo‘nalish A': 1, 'Yo‘nalish noma’lum': 1, 'Talaba biriktirilmagan': 1});
+    assert.deepEqual(academicBreakdown.faculties, {'Fakultet A': 1, 'Fakultet noma’lum': 1, 'Çek olib murojaat qilmagan': 2});
+    assert.deepEqual(academicBreakdown.programmes, {'Yo‘nalish A': 1, 'Yo‘nalish noma’lum': 1, 'Çek olib murojaat qilmagan': 2});
+    assert.equal(Object.keys(academicBreakdown.faculties).at(-1), 'Çek olib murojaat qilmagan');
+    assert.equal(Object.keys(academicBreakdown.programmes).at(-1), 'Çek olib murojaat qilmagan');
     await page.locator('[data-filter=faculty]').selectOption('Filologiya (sinov)');
     await page.locator('[data-filter=programme]').selectOption('Özbek tili');
     assert.equal(await page.locator('[data-dashboard-metric=total] .value').innerText(),'1');
@@ -382,6 +385,21 @@ const { chromium } = require("playwright"),
     await page.setViewportSize({width:1440,height:1100});
     await page.screenshot({path:'/tmp/navbot-execution-monitor.png',fullPage:true});
     await page.evaluate(() => {state.requests=window.executionOriginal;navigate('dashboard')});
+    const {students} = await (await page.request.get(base + '/api/students')).json();
+    const student = students.find(row => row.hemis_id === '100000000001');
+    const imported = await page.request.post(base + '/api/students/import', {
+      data: {students: [{...student, programme:'60110700'}]},
+    });
+    assert.equal(imported.status(),200);
+    await page.locator('[data-filter=programme] option[value="Nomi kiritilmagan · 60110700"]').waitFor({state:'attached'});
+    const namesForm = page.locator('#programme-names-form');
+    await namesForm.locator('textarea').fill('60110700 | Sinov yo‘nalishi');
+    const saved = page.waitForResponse(response => response.url().endsWith('/api/admin/settings'));
+    await namesForm.locator('button').click();
+    assert.equal((await saved).status(),200);
+    await page.locator('[data-filter=programme] option[value="Sinov yo‘nalishi"]').waitFor({state:'attached'});
+    await page.reload();
+    await page.locator('[data-filter=programme] option[value="Sinov yo‘nalishi"]').waitFor({state:'attached'});
     assert.deepEqual(errors, []);
     console.log(
       "PASS dashboard totals, filters, PNG/PDF downloads, mobile layout, service suspension UI, no page errors",

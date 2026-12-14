@@ -56,6 +56,25 @@ class RoleSwitchAcceptance(WorkflowAcceptance):
             self.assertEqual(user['department'], department)
             self.assertEqual(head.request('/api/admin/users')[0], 403)
 
+    def test_superadmin_can_create_and_use_custom_executor_role(self):
+        admin = self.client('admin')
+        manager = self.client('manager')
+        name = 'Tadqiqot bo‘limi'
+        self.assertEqual(manager.request('/api/admin/roles', {'name':name})[0], 403)
+        roles = self.ok(admin,'/api/admin/roles',{'name':name})['role_departments']
+        self.assertEqual(roles['executor_masters'], 'Magistratura bo‘limi')
+        key = next(key for key, value in roles.items() if value == name)
+        self.assertEqual(admin.request('/api/admin/roles', {'name':"TADQIQOT BO'LIMI"})[0], 409)
+        staff = self.ok(admin,'/api/admin/user',{
+            'username':'research_executor', 'full_name':'Research Executor',
+            'role':'executor', 'department':name, 'allowed_roles':[key],
+            'password':'Temporary-Dept-2026!',
+        })['user']
+        self.assertEqual(staff['allowed_roles'], [key])
+        switched = self.ok(admin,'/api/profile/role',{'role':key})['user']
+        self.assertEqual((switched['role'], switched['department']), ('executor', name))
+        self.assertEqual(admin.request('/api/admin/roles', {'name':'Denied'})[0], 403)
+
     def test_grants_validation_manager_operator_and_normal_accounts(self):
         admin=self.client('admin')
         self.assertEqual(self.set_roles(admin,'head',['head','admin'])[0][0],403)

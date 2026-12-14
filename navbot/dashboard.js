@@ -16,11 +16,16 @@ window.NavDashboard = (() => {
         return a;
       }, Object.create(null)),
     ).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const unlinkedLabel = () => NavI18n.t("Çek olib murojaat qilmagan");
+  const academicGroups = (rows, key) => {
+    const label = unlinkedLabel();
+    return groups(rows, key).sort(([a], [b]) => Number(a === label) - Number(b === label));
+  };
   const academicField = (r, key, missing) => !r.student_id && !r.student
-    ? "Talaba biriktirilmagan"
+    ? unlinkedLabel()
     : r.student?.[key]?.trim() || missing;
   const faculty = (r) => academicField(r, "faculty", "Fakultet noma’lum"),
-    programme = (r) => academicField(r, "programme", "Yo‘nalish noma’lum"),
+    programme = (r) => r.programme_name || academicField(r, "programme", "Yo‘nalish noma’lum"),
     course = (r) =>
       r.student?.course ? `${r.student.course}-kurs` : "Kurs noma’lum";
   // Course order is academic, independent of request volume; unknown stays last.
@@ -59,8 +64,8 @@ window.NavDashboard = (() => {
         label:entry[0][0],total:rows.filter(r=>r.section===section).length,
         items:entry[1].map((names,service)=>[names[0],rows.filter(r=>r.section===section&&r.service===service).length])
       })),
-      faculties: groups(rows, faculty),
-      programmes: groups(rows, programme),
+      faculties: academicGroups(rows, faculty),
+      programmes: academicGroups(rows, programme),
       courses: courseGroups(rows),
       period,periodLabel:periodTitles[period],rangeFrom:keys[0]+(period==='12m'?'-01':''),rangeTo:today,
       daily:keys.map(key=>[key,counts.get(key)]),
@@ -98,7 +103,7 @@ window.NavDashboard = (() => {
     const ratio = m.total ? (m.closed / m.total) * 100 : 0;
     host.innerHTML = NavI18n.html`<div class="official-dashboard">
       <header class="dash-heading"><div><p>${esc(institution)}</p><h1>Faoliyat körsatkiçlari</h1><span>${day(Date.now())} · Toşkent vaqti</span></div><div class="dash-export"><button data-export="png">PNG yuklab oliş</button><button data-export="pdf">PDF yuklab oliş</button></div></header>
-      <div class="dash-filters"><label>Fakultet<select data-filter="faculty">${options("faculty", groups(source, faculty))}</select></label><label>Yo‘nalish<select data-filter="programme">${options("programme", groups(source, programme))}</select></label><label>Kurs<select data-filter="course">${options("course", courseGroups(source))}</select></label><label class="dash-period-label">Dinamika davri<select id="dashboard-period">${Object.entries(periodTitles).map(([value,label])=>`<option value="${value}" ${value===trendPeriod?'selected':''}>${esc(NavI18n.t(label))}</option>`).join('')}</select></label><span>${esc(NavI18n.t('Umumiy natijalar: barça sanalar'))}<br>${esc(NavI18n.t(m.periodLabel))}</span></div>
+      <div class="dash-filters"><label>Fakultet<select data-filter="faculty">${options("faculty", academicGroups(source, faculty))}</select></label><label>Yo‘nalish<select data-filter="programme">${options("programme", academicGroups(source, programme))}</select></label><label>Kurs<select data-filter="course">${options("course", courseGroups(source))}</select></label><label class="dash-period-label">Dinamika davri<select id="dashboard-period">${Object.entries(periodTitles).map(([value,label])=>`<option value="${value}" ${value===trendPeriod?'selected':''}>${esc(NavI18n.t(label))}</option>`).join('')}</select></label><span>${esc(NavI18n.t('Umumiy natijalar: barça sanalar'))}<br>${esc(NavI18n.t(m.periodLabel))}</span></div>
       <div class="dash-kpis">${labels.map(([name, key]) => `<article data-dashboard-metric="${key}" class="dash-kpi-${key}"><span>${esc(NavI18n.t(name))}</span><div class="dash-kpi-number"><strong class="value">${m[key]}</strong><small>ta</small></div><footer>${key === "closed" ? (m.total ? Math.round(ratio) : 0) + "% bajarilgan" : "Tanlangan kesim böyiça"}</footer></article>`).join("")}</div>
       <div class="dash-panels">
         <section><header><h2>Sohalar böyiça murojaatlar</h2><span class="dash-tag">Jami ${m.total} ta</span></header>${barChart(m.sections)}</section>

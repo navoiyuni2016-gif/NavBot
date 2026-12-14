@@ -37,7 +37,7 @@ def change(db, actor, data):
     else:
         if 'allowed_roles' not in data and data.get('role')==target['role'] and data.get('department')==target['department']:
             data={**data,'allowed_roles':target['allowed_roles']}
-        username,name,role,department,operator,employee_number = auth.account_fields(data)
+        username,name,role,department,operator,employee_number = auth.account_fields(db,data)
         if actor['id']==user_id and role!=target['role']:
             raise w.Problem('Öz rolingizni özgartiriş mumkin emas', 409)
         if active_work and (role,department,operator)!=(target['role'],target['department'],target['operator']):
@@ -47,7 +47,7 @@ def change(db, actor, data):
             db.execute('UPDATE users SET username=?,full_name=?,role=?,department=?,operator=?,employee_number=? WHERE id=?', (username,name,role,department,operator,employee_number,user_id))
         except sqlite3.IntegrityError as error:
             raise w.Problem('Login, operator yoki xodim raqami allaqachon mavjud', 409) from error
-        auth.save_roles(db,user_id,auth.validate_roles(data))
+        auth.save_roles(db,user_id,auth.validate_roles(db,data))
     if action!='activate':
         db.execute('DELETE FROM sessions WHERE user_id=?', (user_id,))
     w.audit(db, actor, 'user_'+action, {'user_id':user_id,'username':target['username']})
