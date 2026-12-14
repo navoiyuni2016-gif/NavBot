@@ -192,7 +192,6 @@ Murojaatlar arxivi|Архив обращений|Request archive
 Murojaatni qidiriş|Поиск обращения|Search requests
 Raqam, talaba yoki xizmat…|Номер, студент или услуга…|Number, student or service…
 Talaba biriktirilmagan|Студент не привязан|Student not linked
-Talaba biriktirilishi kutilmoqda|Ожидается привязка студента|Student link pending
 Bu röyxatda murojaat yöq.|В этом списке нет обращений.|No requests in this list.
 Murojaatni tanlang|Выберите обращение|Select a request
 Çapdagi röyxatdan ariza kartasini oçing.|Откройте карточку обращения из списка слева.|Open a request from the list on the left.
