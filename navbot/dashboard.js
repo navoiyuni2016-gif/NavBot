@@ -21,17 +21,18 @@ window.NavDashboard = (() => {
     const label = unlinkedLabel();
     return groups(rows, key).sort(([a], [b]) => Number(a === label) - Number(b === label));
   };
-  const academicField = (r, key, missing) => !r.student_id && !r.student
+  const isUnlinked = (r) => !r.student_id && !r.student;
+  const academicField = (r, key, missing) => isUnlinked(r)
     ? unlinkedLabel()
     : r.student?.[key]?.trim() || missing;
   const faculty = (r) => academicField(r, "faculty", "Fakultet noma’lum"),
     programme = (r) => r.programme_name || academicField(r, "programme", "Yo‘nalish noma’lum"),
     course = (r) =>
-      r.student?.course ? `${r.student.course}-kurs` : "Kurs noma’lum";
-  // Course order is academic, independent of request volume; unknown stays last.
-  const courseGroups = (rows) => groups(rows, course).sort(([a], [b]) => {
+      isUnlinked(r) ? unlinkedLabel() : r.student?.course ? `${r.student.course}-kurs` : "Kurs noma’lum";
+  // Show courses in academic order, then unknown courses and unlinked requests.
+  const courseGroups = (rows) => academicGroups(rows, course).sort(([a], [b]) => {
     const rank = (name) => /^\d+-kurs$/.test(name) ? Number.parseInt(name, 10) : Infinity;
-    return rank(a) - rank(b) || a.localeCompare(b);
+    return rank(a) - rank(b) || 0;
   });
   let serviceSection=0,trendPeriod='7d';
   const periodTitles={'7d':'Oxirgi 7 kun','30d':'Oxirgi 30 kun (1 oy)','12m':'Oxirgi 12 oy (1 yil)'};

@@ -76,15 +76,16 @@ const { chromium } = require("playwright"),
     assert.match(await page.locator('#dashboard-period-caption').innerText(),/12/);
     const academicBreakdown = await page.evaluate(() => {
       const model = NavDashboard.model([
-        {student_id: '1', student: {faculty: 'Fakultet A', programme: 'Yo‘nalish A'}},
+        {student_id: '1', student: {faculty: 'Fakultet A', programme: 'Yo‘nalish A', course: 2}},
         {student_id: '2', student: {faculty: '', programme: ''}},
         {student_id: null, student: null},
         {student_id: null, student: null},
       ], []);
-      return {faculties: Object.fromEntries(model.faculties), programmes: Object.fromEntries(model.programmes)};
+      return {faculties: Object.fromEntries(model.faculties), programmes: Object.fromEntries(model.programmes), courses: model.courses};
     });
     assert.deepEqual(academicBreakdown.faculties, {'Fakultet A': 1, 'Fakultet noma’lum': 1, 'Çek olib murojaat qilmagan': 2});
     assert.deepEqual(academicBreakdown.programmes, {'Yo‘nalish A': 1, 'Yo‘nalish noma’lum': 1, 'Çek olib murojaat qilmagan': 2});
+    assert.deepEqual(academicBreakdown.courses, [['2-kurs', 1], ['Kurs noma’lum', 1], ['Çek olib murojaat qilmagan', 2]]);
     assert.equal(Object.keys(academicBreakdown.faculties).at(-1), 'Çek olib murojaat qilmagan');
     assert.equal(Object.keys(academicBreakdown.programmes).at(-1), 'Çek olib murojaat qilmagan');
     await page.locator('[data-filter=faculty]').selectOption('Filologiya (sinov)');
