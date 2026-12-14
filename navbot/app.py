@@ -598,6 +598,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply({'requests':request_delete.unlinked_candidates(db,user)})
                 if url.path == '/api/requests':
                     return self.reply(request_snapshot(db,user,self.headers.get('X-NavBot-Request-Revision')))
+                if url.path == '/api/students.xlsx':
+                    w.need(user, ('admin',))
+                    fields = ','.join(key for key,_,_ in excel.STUDENT_COLUMNS)
+                    students = db.execute(f'SELECT {fields} FROM students ORDER BY full_name, hemis_id')
+                    body = excel.build_students(students)
+                    filename = 'NavBoT-talabalar.xlsx'
+                    self._audit_context['filename'] = filename
+                    return self.send_body(body,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',filename=filename)
                 if url.path == '/api/students':
                     w.need(user, ('admin', 'head', 'director'))
                     return self.reply({'students': [dict(r) for r in db.execute('SELECT * FROM students ORDER BY full_name')]})

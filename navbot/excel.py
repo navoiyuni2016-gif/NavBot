@@ -104,6 +104,45 @@ def build(report, lang='uz', period=None):
 <printOptions horizontalCentered="1"/><pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
 <pageSetup paperSize="8" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
 </worksheet>'''
+    sheet_name = {'uz':'Hisobot','ru':'Отчёт','en':'Report'}.get(lang,'Hisobot')
+    return _workbook(sheet, sheet_name, print_titles='$4:$5')
+
+
+STUDENT_COLUMNS = (
+    ('hemis_id', 'Talaba ID', 22), ('full_name', 'To‘liq ismi', 38),
+    ('gender', 'Jins', 14), ('course', 'Kurs', 10),
+    ('faculty', 'Fakultet', 34), ('student_group', 'Guruh', 20),
+    ('programme', 'Yo‘nalish / mutaxassislik', 32),
+    ('education_type', 'Ta’lim turi', 20), ('education_form', 'Ta’lim shakli', 20),
+    ('status', 'Holat', 14),
+)
+
+
+def build_students(students):
+    rows = []
+    def row(number, values, style):
+        cells = ''.join(cell(f'{chr(65+i)}{number}', value, style) for i,value in enumerate(values))
+        rows.append(f'<row r="{number}">{cells}</row>')
+
+    row(1, (label for _,label,_ in STUDENT_COLUMNS), 3)
+    last = 1
+    for last, student in enumerate(students, 2):
+        row(last, (student[key] for key,_,_ in STUDENT_COLUMNS), 4 if last % 2 == 0 else 5)
+    area = f'A1:J{last}'
+    cols = ''.join(f'<col min="{i}" max="{i}" width="{width}" customWidth="1"/>' for i,(_,_,width) in enumerate(STUDENT_COLUMNS,1))
+    sheet = f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="{NS}"><dimension ref="{area}"/>
+<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="20"/><cols>{cols}</cols><sheetData>{''.join(rows)}</sheetData>
+<autoFilter ref="{area}"/></worksheet>'''
+    return _workbook(sheet, 'Talabalar')
+
+
+def _workbook(sheet, sheet_name, print_titles=None):
+    defined_names = (
+        f'''<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'{sheet_name}'!{print_titles}</definedName></definedNames>'''
+        if print_titles else ''
+    )
     styles = f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="{NS}">
 <fonts count="4"><font><sz val="11"/><color rgb="FF142E45"/><name val="Calibri"/></font><font><b/><sz val="28"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF142E45"/><name val="Calibri"/></font><font><b/><sz val="12"/><color rgb="FF142E45"/><name val="Calibri"/></font></fonts>
@@ -119,7 +158,7 @@ def build(report, lang='uz', period=None):
     files = {
       '[Content_Types].xml': '''<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>''',
       '_rels/.rels': '''<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>''',
-      'xl/workbook.xml': f'''<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="{NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="{ {'uz':'Hisobot','ru':'Отчёт','en':'Report'}.get(lang,'Hisobot')}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'{ {'uz':'Hisobot','ru':'Отчёт','en':'Report'}.get(lang,'Hisobot')}'!$4:$5</definedName></definedNames></workbook>''',
+      'xl/workbook.xml': f'''<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="{NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="{sheet_name}" sheetId="1" r:id="rId1"/></sheets>{defined_names}</workbook>''',
       'xl/_rels/workbook.xml.rels': '''<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>''',
       'xl/worksheets/sheet1.xml': sheet, 'xl/styles.xml': styles,
     }

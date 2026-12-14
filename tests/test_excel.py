@@ -175,6 +175,32 @@ class ExcelStructure(unittest.TestCase):
 
 
 class ExcelEndpoint(WorkflowAcceptance):
+    def test_student_registry_download_is_admin_only_and_exports_all_rows(self):
+        path = '/api/students.xlsx'
+        self.assertEqual(self.public.request(path)[0], 401)
+        for role in ('manager','executor','head','director'):
+            self.assertEqual(self.client(role).request(path)[0], 403, role)
+        admin = self.client('admin')
+        student = self.ok(admin,'/api/students')['students'][0]
+        extra = {**student,'hemis_id':'000000000001','full_name':'=Test value','status':'inactive'}
+        self.ok(admin,'/api/students/import',{'students':[extra]})
+        students = self.ok(admin,'/api/students')['students']
+        with admin.opener.open(self.base + path,timeout=8) as response:
+            self.assertEqual(response.headers.get_content_type(),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            self.assertIn('NavBoT-talabalar.xlsx',response.headers.get('Content-Disposition',''))
+            data = response.read()
+        with ZipFile(BytesIO(data)) as archive:
+            sheet = ET.fromstring(archive.read('xl/worksheets/sheet1.xml'))
+            self.assertIsNone(sheet.find('.//s:f',NS))
+        cells = workbook(data)['cells']
+        self.assertEqual(cells['A1'],'Talaba ID')
+        self.assertEqual(cells['J1'],'Holat')
+        ids = {value for ref,value in cells.items() if ref.startswith('A') and ref!='A1'}
+        self.assertEqual(ids,{row['hemis_id'] for row in students})
+        index = next(ref[1:] for ref,value in cells.items() if ref.startswith('A') and value==extra['hemis_id'])
+        self.assertEqual(cells['B'+index],extra['full_name'])
+        self.assertEqual(cells['J'+index],'inactive')
+
     # Avoid inheriting the base acceptance methods into this focused suite.
     def test_xlsx_requires_report_role_and_matches_scoped_filtered_registry(self):
         _, request = self.assigned_request()

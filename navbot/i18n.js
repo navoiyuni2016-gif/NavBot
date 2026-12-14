@@ -304,6 +304,7 @@ Tugaş sanasi|Конечная дата|End date
 Xizmat bölimi|Раздел услуг|Service category
 Hisobotni şakllantiriş|Сформировать отчёт|Generate report
 CSV yuklab oliş|Скачать CSV|Download CSV
+Talabalar bazasini Excelda yuklab oliş|Скачать список студентов в Excel|Download student registry as Excel
 Excel yuklab oliş|Скачать Excel|Download Excel
 Jami murojaatlar|Всего обращений|Total requests
 Ijroda|В работе|In progress
