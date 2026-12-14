@@ -93,9 +93,9 @@ const { chromium } = require("playwright"),
       ], []);
       return {faculties: Object.fromEntries(model.faculties), programmes: Object.fromEntries(model.programmes), courses: model.courses};
     });
-    assert.deepEqual(academicBreakdown.faculties, {'Fakultet A': 1, 'Fakultet noma’lum': 1, 'Talaba biriktirilmagan': 1, 'Çek olib murojaat qilmagan': 1});
-    assert.deepEqual(academicBreakdown.programmes, {'Yo‘nalish A': 1, 'Yo‘nalish noma’lum': 1, 'Talaba biriktirilmagan': 1, 'Çek olib murojaat qilmagan': 1});
-    assert.deepEqual(academicBreakdown.courses, [['2-kurs', 1], ['Kurs noma’lum', 1], ['Talaba biriktirilmagan', 1], ['Çek olib murojaat qilmagan', 1]]);
+    assert.deepEqual(academicBreakdown.faculties, {'Fakultet A': 1, 'Fakultet noma’lum': 1, 'Talaba biriktirilishi kutilmoqda': 1, 'Çek olib murojaat qilmagan': 1});
+    assert.deepEqual(academicBreakdown.programmes, {'Yo‘nalish A': 1, 'Yo‘nalish noma’lum': 1, 'Talaba biriktirilishi kutilmoqda': 1, 'Çek olib murojaat qilmagan': 1});
+    assert.deepEqual(academicBreakdown.courses, [['2-kurs', 1], ['Kurs noma’lum', 1], ['Talaba biriktirilishi kutilmoqda', 1], ['Çek olib murojaat qilmagan', 1]]);
     assert.equal(Object.keys(academicBreakdown.faculties).at(-1), 'Çek olib murojaat qilmagan');
     assert.equal(Object.keys(academicBreakdown.programmes).at(-1), 'Çek olib murojaat qilmagan');
     const atBoundary = await page.evaluate(() => {
@@ -112,10 +112,10 @@ const { chromium } = require("playwright"),
       return {before: Object.fromEntries(before.faculties), after: Object.fromEntries(after.faculties),
         courses: after.courses, programmes: Object.fromEntries(after.programmes), total: after.total};
     });
-    assert.deepEqual(atBoundary.before, {'Fakultet A':1, 'Talaba biriktirilmagan':3, 'Çek olib murojaat qilmagan':1});
-    assert.deepEqual(atBoundary.after, {'Fakultet A':1, 'Talaba biriktirilmagan':2, 'Çek olib murojaat qilmagan':2});
-    assert.deepEqual(atBoundary.programmes, {'Yo‘nalish A':1, 'Talaba biriktirilmagan':2, 'Çek olib murojaat qilmagan':2});
-    assert.deepEqual(atBoundary.courses, [['2-kurs',1],['Talaba biriktirilmagan',2],['Çek olib murojaat qilmagan',2]]);
+    assert.deepEqual(atBoundary.before, {'Fakultet A':1, 'Talaba biriktirilishi kutilmoqda':3, 'Çek olib murojaat qilmagan':1});
+    assert.deepEqual(atBoundary.after, {'Fakultet A':1, 'Talaba biriktirilishi kutilmoqda':2, 'Talaba biriktirilmagan':1, 'Çek olib murojaat qilmagan':1});
+    assert.deepEqual(atBoundary.programmes, {'Yo‘nalish A':1, 'Talaba biriktirilishi kutilmoqda':2, 'Talaba biriktirilmagan':1, 'Çek olib murojaat qilmagan':1});
+    assert.deepEqual(atBoundary.courses, [['2-kurs',1],['Talaba biriktirilishi kutilmoqda',2],['Talaba biriktirilmagan',1],['Çek olib murojaat qilmagan',1]]);
     assert.equal(atBoundary.total,5);
     await page.locator('[data-filter=faculty]').selectOption('Filologiya (sinov)');
     await page.locator('[data-filter=programme]').selectOption('Özbek tili');
