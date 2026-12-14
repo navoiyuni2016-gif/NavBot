@@ -291,7 +291,7 @@ Parol yangilandi. Yangi parol bilan kiring.|Пароль изменён. Вой�
 Yangi telefon murojaati|Новое обращение по телефону|New phone request
 Navbatsiz qabul: bu ariza uçun kiosk çeki va TV çaqiruvi yaratilmaydi.|Приём без очереди: талон киоска и вызов на ТВ не создаются.|No queue: this request has no kiosk ticket or TV call.
 Talaba tili|Язык студента|Student language
-Talaba şaxsi tasdiqlangan tartibda tekşirildi (lokal sinov).|Личность студента проверена установленным способом (локальный тест).|Student identity verified through the approved procedure (local test).
+Talaba şaxsi tasdiqlangan tartibda tekşirildi.|Личность студента проверена установленным способом.|Student identity verified through the approved procedure.
 Haqiqiy telefon orqali şaxsni tasdiqlaş tartibi hali tasdiqlanişi kerak.|Порядок проверки личности по телефону ещё необходимо утвердить.|The actual phone identity verification procedure still needs approval.
 Röyxatga oliş|Зарегистрировать|Register
 Yangi topshiriqlar, qaytarişlar va tasdiq natijalari. Lokal panel xabarlari.|Новые задания, возвраты и результаты утверждений. Уведомления в панели.|New assignments, returns and approvals. In-app notifications.
