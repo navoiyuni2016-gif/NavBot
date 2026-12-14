@@ -89,11 +89,13 @@ def notify(db, user_id, request_id, message):
                    (user_id, request_id, message, now()))
 
 
-def work_scope(user, row, db):
+def work_scope(user, row, db, related=None):
     role = user['role']
     return (role in ('admin', 'director') or row['manager_id'] == user['id'] or
             row['assignee_id'] == user['id'] or
-            (role == 'manager' and row['manager_id'] is None and row['channel'] == 'kiosk' and db.execute('SELECT 1 FROM tickets WHERE id=? AND target_operator=?',(row['ticket_id'],user['operator'])).fetchone() is not None) or
+            (role == 'manager' and row['manager_id'] is None and row['channel'] == 'kiosk' and
+             ((related['tickets'].get(row['ticket_id']) or {}).get('target_operator') == user['operator']
+              if related is not None else db.execute('SELECT 1 FROM tickets WHERE id=? AND target_operator=?',(row['ticket_id'],user['operator'])).fetchone() is not None)) or
             (role == 'head' and row['department'] == user['department']))
 
 
@@ -150,7 +152,14 @@ def request_relations(db, rows):
 def requests(db, user):
     rows=[r for r in db.execute('SELECT * FROM requests WHERE deleted_at IS NULL ORDER BY id DESC') if visible(user,r,db)]
     related=request_relations(db,rows)
-    return [serialize(db,r,related) for r in rows]
+    result=[]
+    for row in rows:
+        item=serialize(db,row,related)
+        if not work_scope(user,row,db,related):
+            item['attachments']=[]
+            item['history']=[event | {'detail':'{}'} if event['action']=='attachment_upload' else event for event in item['history']]
+        result.append(item)
+    return result
 
 
 def get_request(db, user, request_id):

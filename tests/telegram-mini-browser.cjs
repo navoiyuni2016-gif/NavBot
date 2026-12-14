@@ -20,6 +20,8 @@ function signed(){const values={auth_date:String(Math.floor(Date.now()/1000)),qu
  const pendingRequest=await pending('Request <img src=x onerror=alert(1)>');let approved=await pending('Second request');
  for(const name of ['internal.txt','Talaba_javobi.txt'])approved=(await post('/api/attachment/upload',{id:approved.id,version:approved.version,key:crypto.randomUUID(),name,data:Buffer.from(name).toString('base64')})).request;
  const selectedFile=approved.attachments.find(f=>f.name==='Talaba_javobi.txt');approved=(await post('/api/request/action',{id:approved.id,version:approved.version,action:'approve',result:'Ready',telegram_attachment_ids:[selectedFile.id]})).request;
+ const local=(await post('/api/request/create',{key:crypto.randomUUID(),hemis_id:'100000000001',identity_confirmed:true,channel:'phone',lang:'uz',section:0,service:0,content:'Answered in person'})).request;
+ await post('/api/request/action',{id:local.id,version:local.version,action:'resolve',answer:'PRIVATE LOCAL ANSWER',result:'Resolved at the desk'});
  const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage(),errors=[];page.setDefaultTimeout(12000);await page.emulateMedia({reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));
  await context.route('https://telegram.org/js/telegram-web-app.js',route=>route.fulfill({contentType:'text/javascript',body:''}));
  await context.addInitScript(data=>{window.Telegram={WebApp:{initData:data,ready(){},expand(){},setHeaderColor(){},setBackgroundColor(){},onEvent(event,handler){(this._events??={})[event]=handler},BackButton:{hide(){},show(){},onClick(){}}}}},signed());
@@ -31,6 +33,9 @@ function signed(){const values={auth_date:String(Math.floor(Date.now()/1000)),qu
  assert(!(await page.locator('#screen').innerText()).includes('Answer approved'));assert(!(await page.locator('#screen').innerText()).includes('DO NOT DISCLOSE'));await page.screenshot({path:path.join(out,'navbot-mini-jarayon.png'),fullPage:true});
  await page.locator('[data-action=home]').click();await page.locator('[data-action=requests]').click();await page.locator(`[data-id="${approved.id}"]`).click();await page.locator('.file-button').waitFor();assert.equal(await page.locator('.file-button').count(),1);assert.equal(await page.locator('.file-button').innerText().then(t=>t.includes('Talaba_javobi.txt')),true);
  const downloadPromise=page.waitForEvent('download');await page.locator('.file-button').click();const download=await downloadPromise;assert.equal(download.suggestedFilename(),'Talaba_javobi.txt');await page.screenshot({path:path.join(out,'navbot-mini-javob.png'),fullPage:true});
+ await page.locator('[data-action=home]').click();await page.locator('[data-action=requests]').click();await page.locator(`[data-id="${local.id}"]`).click();
+ await page.getByText('Murojaat yakunlangan. Javob matni bu yerda e’lon qilinmagan.',{exact:true}).waitFor();
+ assert(!((await page.locator('#screen').innerText()).includes('PRIVATE LOCAL ANSWER')));
  await page.locator('[data-action=home]').click();await page.locator('[data-action=profile]').click();await page.locator('.profile-info').waitFor();assert((await page.locator('#screen').innerText()).includes('Sinov Talaba Bir'));
  await page.screenshot({path:path.join(out,'navbot-mini-profil.png'),fullPage:true});
  for(const width of [360,390,768]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))}

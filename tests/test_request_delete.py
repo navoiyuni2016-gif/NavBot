@@ -31,10 +31,16 @@ class DeleteAcceptance(WorkflowAcceptance):
             'lang': 'uz', 'hemis_id': '100000000001', 'identity_confirmed': True,
             'content': 'Keep this linked request',
         })['request']
-        self.ticket()
-        self.ticket()
+        manager = self.client('manager')
+        for _ in range(2):
+            ticket=self.ticket()
+            for action in ('call','no_show'):
+                self.ok(manager,'/api/action',{'operator':1,'action':action,'ticket_id':ticket['id']})
+        active = self.ticket()
+        self.assertEqual(manager.request('/api/admin/requests/unlinked')[0],403)
         targets = self.targets(admin)
-        unlinked = [target for target in targets if target['id'] != linked['id']]
+        unlinked = self.ok(admin,'/api/admin/requests/unlinked')['requests']
+        self.assertEqual(len(unlinked),2)
         for selection, expected in ((targets, 409), (unlinked[:1], 409), (unlinked, 200)):
             status, _, _ = admin.request('/api/admin/requests/delete', {
                 'targets': selection, 'password': 'Navbot-Test-2026!',
@@ -42,7 +48,9 @@ class DeleteAcceptance(WorkflowAcceptance):
                 'scope': 'unlinked',
             })
             self.assertEqual(status, expected)
-        self.assertEqual([target['id'] for target in self.targets(admin)], [linked['id']])
+        self.assertEqual(len(self.targets(admin)),2)
+        self.assertIn(linked['id'],[target['id'] for target in self.targets(admin)])
+        self.assertEqual([ticket['id'] for ticket in self.ok(self.public,'/api/state?1,0')['waiting']], [active['id']])
 
     def test_clear_preserves_students_users_settings_audio_and_counter(self):
         ticket=self.ticket();admin=self.client('admin');targets=self.targets(admin)

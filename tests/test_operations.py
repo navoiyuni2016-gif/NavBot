@@ -86,8 +86,17 @@ class OperationsTests(unittest.TestCase):
         source=self.root/'navbot-backup-20261126T000000Z-1234abcd.tar.gz';source.write_bytes(b'verified snapshot')
         target=self.root/'mirror';target.mkdir()
         with self.assertRaisesRegex(RuntimeError,'mount'):backup.mirror_backup(source,target)
-        with patch.object(Path,'is_mount',return_value=True):backup.mirror_backup(source,target)
-        self.assertEqual((target/source.name).read_bytes(),source.read_bytes());self.assertEqual((target/source.name).stat().st_mode&0o777,0o600)
+        with patch.object(Path,'is_mount',return_value=True):
+            verified=backup.mirror_backup(source,target)
+        mirrored=target/source.name
+        self.assertEqual(mirrored.read_bytes(),source.read_bytes())
+        self.assertEqual(mirrored.stat().st_mode&0o777,0o600)
+        backup.publish_report(self.root,source,{},offsite=verified)
+        config={'backup_dir':str(self.root),'data_dir':str(self.root),'offsite_dir':str(target),'tls_host':'example.test','min_free_mb':0}
+        with patch.object(Path,'is_mount',return_value=True),patch.object(monitor,'service_state',return_value=True),patch.object(monitor,'web_check',return_value=True),patch.object(monitor,'frontend_check',return_value=True),patch.object(monitor,'tls_days',return_value=90):
+            self.assertEqual(next(c for c in monitor.collect(config)['checks'] if c['key']=='offsite')['state'],'ok')
+            mirrored.write_bytes(b'x'*source.stat().st_size)
+            self.assertEqual(next(c for c in monitor.collect(config)['checks'] if c['key']=='offsite')['state'],'error')
 
     def test_real_backup_restore_login_and_attachment_preserves_source(self):
         data=self.root/'data';data.mkdir();code=self.root/'code';code.mkdir()

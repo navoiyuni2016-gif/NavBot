@@ -13,7 +13,7 @@ import sqlite3
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, parse_qsl, urlsplit
 from uuid import UUID, uuid4
 import auth
 import routing
@@ -42,6 +42,10 @@ CATALOG = json.loads((ROOT / 'catalog.json').read_text(encoding='utf-8'))
 LANGUAGES = ('uz', 'ru', 'en')
 DATABASE = ROOT / 'navbot.sqlite3'
 TENANT = None
+REQUEST_SYNC_EPOCH = uuid4().hex
+MINI_ONLY = False
+MINI_READ_PATHS = {'/student', '/api/telegram/mini-brand', '/assets/student.js', '/assets/student.css', '/assets/national-mosaic.svg'}
+REQUIRE_STAFF_HTTPS = os.environ.get('NAVBOT_REQUIRE_STAFF_HTTPS') == '1'
 DEFAULT_SETTINGS = {
     'university': ['Alişer Navoiy nomidagi Toşkent davlat özbek tili va adabiyoti universiteti',
                    'Ташкентский государственный университет узбекского языка и литературы имени Алишера Навои',
@@ -69,6 +73,26 @@ def connection():
     db.row_factory = sqlite3.Row
     db.execute('PRAGMA foreign_keys=ON')
     return db
+
+
+def initialize_request_revision(db):
+    db.execute('CREATE TABLE IF NOT EXISTS request_revision (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL)')
+    db.execute('INSERT OR IGNORE INTO request_revision VALUES (1,0)')
+    for table in ('requests','tickets','students','users','history','attachments','manager_service_blocks'):
+        for operation in ('INSERT','UPDATE','DELETE'):
+            db.execute(f"""CREATE TRIGGER IF NOT EXISTS request_revision_{table}_{operation.lower()}
+                AFTER {operation} ON {table} BEGIN
+                    UPDATE request_revision SET revision=revision+1 WHERE id=1;
+                END""")
+
+
+def request_snapshot(db,user,previous):
+    version=db.execute('SELECT revision FROM request_revision WHERE id=1').fetchone()[0]
+    scope=[REQUEST_SYNC_EPOCH,version,user['id'],user['role'],user['department'],user['operator']]
+    revision=hashlib.sha256(json.dumps(scope).encode()).hexdigest()
+    if previous==revision:
+        return {'unchanged':True,'revision':revision}
+    return {'requests':w.requests(db,user),'service_block':service_access.status(db,user['id']),'revision':revision}
 
 
 def settings(db):
@@ -333,12 +357,29 @@ class Handler(BaseHTTPRequestHandler):
         self._response_status=code
         return super().send_response(code,message)
 
+    def mini_route_allowed(self):
+        url=urlsplit(self.path)
+        if self.command=='POST':
+            return url.path=='/api/telegram/mini'
+        if self.command not in ('GET','HEAD'):
+            return False
+        if url.path=='/student' and any(key=='demo' for key,_ in parse_qsl(url.query,keep_blank_values=True)):
+            return False
+        if url.path in MINI_READ_PATHS:
+            return True
+        if re.fullmatch(r'/media/branding/[0-9a-f-]{36}',url.path):
+            with closing(connection()) as db:
+                return settings(db).get('branding',{}).get('system_logo')==url.path
+        return False
+
     def _audited(self, operation):
         self._audit_user=None
         self._response_status=500
         self._audit_context={'ip':security_monitor.client_ip(self.client_address[0],self.headers),'path':security_monitor.clean(urlsplit(self.path).path,500),'method':self.command,'request_ref':uuid4().hex,'user_agent':security_monitor.clean(self.headers.get('User-Agent',''))}
         context_token=w.REQUEST_CONTEXT.set(self._audit_context)
         try:
+            if MINI_ONLY and not self.mini_route_allowed():
+                return self.reply({'error':'Topilmadi'},404)
             if not tenant_instance.valid_host(TENANT,self.headers.get('Host')):
                 return self.reply({'error':'Bu domen tenantga tegishli emas'},421)
             with closing(connection()) as db:
@@ -424,7 +465,18 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, value, status=200, cookie=None):
         self.send_body(json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8'), 'application/json; charset=utf-8', status, cookie)
 
+    def secure_cookie_suffix(self):
+        # Only the local reverse proxy can assert the client transport.
+        if self.client_address[0] in ('127.0.0.1','::1') and self.headers.get('X-Forwarded-Proto')=='https':
+            return '; Secure'
+        return ''
+
+    def session_cookie(self, token, max_age):
+        return f'{auth.COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}'+self.secure_cookie_suffix()
+
     def user(self, db):
+        if REQUIRE_STAFF_HTTPS and not self.secure_cookie_suffix():
+            return None
         user = auth.current(db, self.headers.get('Cookie', ''))
         if hasattr(self,'_audit_context'):self._audit_user=user
         if user:
@@ -448,7 +500,9 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == '/api/owner/status':
                 with closing(connection()) as db:
                     return self.reply(owner_control.overview(db,self.headers.get('Cookie','')))
-            if url.path in ('/', '/kiosk', '/operator', '/manager', '/tv', '/tablo', '/login', '/executor', '/head', '/director', '/admin', '/profile'):
+            if url.path == '/':
+                return self.send_body(b'Not found', 'text/plain; charset=utf-8',404)
+            if url.path in ('/kiosk', '/operator', '/manager', '/tv', '/tablo', '/login', '/executor', '/head', '/director', '/admin', '/profile'):
                 return self.send_body((ROOT / 'index.html').read_bytes(), 'text/html; charset=utf-8')
             if url.path == '/api/tv-version':
                 import hashlib
@@ -485,6 +539,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_body(body, mime)
                 if url.path == '/api/catalog':
                     return self.reply(settings(db)['catalog'])
+                if url.path == '/api/telegram/mini-brand':
+                    config = settings(db)
+                    return self.reply({'settings':{
+                        'university_short':config['university_short'],
+                        'office':config['office'],
+                        'branding':{'system_logo':config.get('branding',{}).get('system_logo')},
+                    }})
                 if url.path == '/api/settings':
                     return self.reply({'settings': settings(db)})
                 if url.path == '/api/state':
@@ -533,8 +594,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(service_access.managers(db,user))
                 if url.path == '/api/users':
                     return self.reply({'users': auth.users(db)})
+                if url.path == '/api/admin/requests/unlinked':
+                    return self.reply({'requests':request_delete.unlinked_candidates(db,user)})
                 if url.path == '/api/requests':
-                    return self.reply({'requests': w.requests(db,user),'service_block':service_access.status(db,user['id'])})
+                    return self.reply(request_snapshot(db,user,self.headers.get('X-NavBot-Request-Revision')))
                 if url.path == '/api/students':
                     w.need(user, ('admin', 'head', 'director'))
                     return self.reply({'students': [dict(r) for r in db.execute('SELECT * FROM students ORDER BY full_name')]})
@@ -589,7 +652,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise w.Problem('JSON obyekt yuboring')
             if self.path in ('/api/owner/login','/api/owner/control','/api/owner/logout'):
                 cookie=None
-                secure='; Secure' if self.headers.get('X-Forwarded-Proto')=='https' and self.client_address[0] in ('127.0.0.1','::1') else ''
+                secure=self.secure_cookie_suffix()
                 with closing(connection()) as db:
                     if self.path.endswith('/login'):
                         token=owner_control.login(db,data)
@@ -636,6 +699,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_body(body,mime,filename=name)
                 return self.reply(response)
             if self.path == '/api/login':
+                if REQUIRE_STAFF_HTTPS and not self.secure_cookie_suffix():
+                    raise w.Problem('Xodimlar kabinetiga HTTPS orqali kiring',403)
                 self._audit_context['category']='login'
                 if isinstance(data.get('username'),str):self._audit_context['username']=security_monitor.clean(data['username'],64)
                 with closing(connection()) as db:
@@ -643,7 +708,7 @@ class Handler(BaseHTTPRequestHandler):
                     self._audit_user=user
                     with db:
                         w.audit(db, user, 'login', {})
-                return self.reply({'user': user}, cookie=f'{auth.COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={auth.SESSION_SECONDS}')
+                return self.reply({'user': user}, cookie=self.session_cookie(token,auth.SESSION_SECONDS))
             if self.path in ('/api/admin/requests/delete','/api/admin/students/delete'):
                 with closing(connection()) as db:
                     user = self.user(db)
@@ -685,17 +750,17 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == '/api/logout':
                     auth.logout(db, self.headers.get('Cookie', ''))
                     response = {'ok': True}
-                    cookie = f'{auth.COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'
+                    cookie = self.session_cookie('',0)
                 elif self.path == '/api/profile/role':
                     token, switched = auth.switch_role(db, self.headers.get('Cookie',''), data)
                     w.audit(db, user, 'role_switch', {'from':user['role'],'to':switched['role'],'context':switched['active_role']})
                     response={'user':switched}
-                    cookie=f'{auth.COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={auth.SESSION_SECONDS}'
+                    cookie=self.session_cookie(token,auth.SESSION_SECONDS)
                 elif self.path == '/api/password':
                     auth.change_password(db, user, data.get('current_password'), data.get('new_password'))
                     w.audit(db, user, 'password_change', {})
                     response = {'ok': True}
-                    cookie = f'{auth.COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'
+                    cookie = self.session_cookie('',0)
                 else:
                     response = mutate(db, self.path, data, user)
             if self.path == '/api/admin/integrations':
@@ -784,6 +849,7 @@ def initialize(demo=False):
         telegram_mini.initialize(db)
         kiosk_printer.initialize(db)
         service_access.initialize(db)
+        initialize_request_revision(db)
         owner_control.initialize(db)
         with db:
             config=settings(db)
@@ -829,9 +895,17 @@ if __name__ == '__main__':
     parser.add_argument('--tenant', help='Require an already provisioned, matching university tenant ID')
     parser.add_argument('--init-owner', action='store_true', help='Enroll license owner with password and authenticator; no server start')
     parser.add_argument('--reset-owner', action='store_true', help='Locally recover owner credentials; revoke owner sessions, preserve service state')
+    parser.add_argument('--mini-only', action='store_true', help='Serve only the Telegram Mini App on a separate loopback listener')
     parser.add_argument('--seed-demo', action='store_true', help='Add fictitious local students and known demo accounts; local test only')
     args = parser.parse_args()
     DATABASE = args.db
+    MINI_ONLY = args.mini_only
+    if MINI_ONLY and (
+        args.host not in ('127.0.0.1','::1') or
+        args.seed_demo or args.ensure_admin or args.init_admin or args.init_owner or args.reset_owner or
+        not DATABASE.is_file()
+    ):
+        parser.error('Mini App listener requires loopback and an existing initialized database')
     if args.host not in ('127.0.0.1', 'localhost', '::1') and args.seed_demo:
         parser.error('Demo hisoblar bilan faqat loopbackda işga tuşiring')
     if args.init_owner or args.reset_owner:
@@ -844,7 +918,8 @@ if __name__ == '__main__':
                 TENANT=tenant_instance.verify(db,args.tenant,None if args.init_admin or args.init_owner or args.reset_owner else args.port)
         except (ValueError,sqlite3.Error) as error:
             parser.error(str(error))
-    initialize(args.seed_demo)
+    if not MINI_ONLY:
+        initialize(args.seed_demo)
     if args.init_owner or args.reset_owner:
         import getpass, secrets
         with closing(connection()) as db:

@@ -45,10 +45,10 @@ def web_check(url):
         return response.status==200 and isinstance(data,list) and bool(data)
 
 
-def frontend_check(host):
-    request=Request('http://127.0.0.1/login',headers={'Host':host})
+def frontend_check(host,path='/login',marker=b'login-form'):
+    request=Request('http://127.0.0.1'+path,headers={'Host':host})
     with build_opener(ProxyHandler({})).open(request,timeout=8) as response:
-        return response.status==200 and b'login-form' in response.read(1024*1024)
+        return response.status==200 and marker in response.read(1024*1024)
 
 
 def tls_days(host,connect_host):
@@ -71,6 +71,9 @@ def collect(config):
     try:ok=frontend_check(config['tls_host'])
     except (OSError,ValueError,KeyError):ok=False
     add('frontend','ok' if ok else 'error','Nginx login OK' if ok else 'Nginx login check failed')
+    try:ok=frontend_check(config['tls_host'],'/kiosk',b'kioskReceiptMarkup')
+    except (OSError,ValueError,KeyError):ok=False
+    add('kiosk_frontend','ok' if ok else 'error','Nginx kiosk OK' if ok else 'Nginx kiosk check failed')
     data=Path(config.get('data_dir','/var/lib/navbot'))
     backup_dir=Path(config.get('backup_dir','/var/backups/navbot'))
     for key,path in (('data_disk',data),('backup_disk',backup_dir)):
@@ -114,9 +117,19 @@ def collect(config):
         try:
             latest=archives[-1]
             target=Path(mirror)/latest.name
-            ok=report.get('offsite_ok') is True and Path(mirror).is_mount() and target.is_file() and target.stat().st_size==latest.stat().st_size
-        except (OSError,IndexError):ok=False
-        add('offsite','ok' if ok else 'error','Mounted backup copy OK' if ok else 'Mounted backup copy unavailable')
+            verified=report.get('offsite_file')
+            if (report.get('offsite_ok') is not True or report.get('archive')!=latest.name or
+                not Path(mirror).is_mount() or Path(mirror).is_symlink() or target.is_symlink() or not target.is_file()):
+                raise OSError('Verified external archive unavailable')
+            stat=target.stat()
+            actual={'size':stat.st_size,'mtime_ns':stat.st_mtime_ns,'ctime_ns':stat.st_ctime_ns}
+            if verified is None and stat.st_size==latest.stat().st_size:
+                add('offsite','warning','External copy awaits verification by the next backup')
+            elif verified==actual:
+                add('offsite','ok','Verified external copy matches its published file metadata')
+            else:
+                add('offsite','error','Verified external backup file changed')
+        except (OSError,IndexError):add('offsite','error','Mounted backup copy unavailable')
     else:add('offsite','warning','External backup target not configured')
     add('alert_destination','ok' if config.get('alert_chat_id') else 'warning','Telegram administrator configured' if config.get('alert_chat_id') else 'Alerts available locally only')
     try:

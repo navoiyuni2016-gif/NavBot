@@ -49,3 +49,10 @@ malware-scanning/quarantine policy for documents, monitoring and independent
 security assessment. Passing regression tests is not an expert certification.
 
 Staff overview policy: active manager/operator and head roles can read all non-deleted requests, history, attachments, Telegram delivery status and reports, including completed requests. Executors retain assigned-request scope. Managers can claim any unclaimed waiting ticket, independent of section/prefix, into their own operator window. A claimed ticket remains owned by its manager; another manager cannot take it over or act for a different window. Read access alone does not grant edits/uploads to already-owned work or another department’s approvals/deadline changes. Private APIs still require authentication.
+
+
+### Xodimlar kabinetini HTTPS bilan cheklash
+
+Ilova faqat loopbackdagi teskari proksi bergan `X-Forwarded-Proto: https` orqali HTTPSni tan oladi va xodim sessiyasiga `Secure` atributini qo‘shadi. Avval HTTPS manzilidan xodim kirishi va rol almashtirishi ishlashini tekshiring. Proksi mijoz yuborgan `X-Forwarded-Proto`ni olib tashlab, amaldagi ulanish sxemasini o‘zi belgilashi kerak. TLS Kerio’da tugatilsa, Nginx va Kerio orasidagi ishonchli yo‘lni alohida tekshiring.
+
+Universitet ichki tarmog‘idagi `https://navbot.tsuull.uz` yo‘li tasdiqlangach, `navbot.service` muhitida `NAVBOT_REQUIRE_STAFF_HTTPS=1` ni yoqish mumkin. Bu xodimlarning HTTP orqali kirishini cheklaydi. Kiosk, TV va tablo kabi ochiq LAN sahifalari odatdagidek ochiladi. Parametr standart holatda o‘chiq.

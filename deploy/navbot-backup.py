@@ -102,11 +102,11 @@ def prune_backups(output, keep=30):
         old.unlink()
 
 
-def publish_report(output,archive,counts,offsite_ok=False):
+def publish_report(output,archive,counts,offsite=None):
     fd,name=tempfile.mkstemp(prefix='.verified-',dir=output)
     try:
         with os.fdopen(fd,'w') as out:
-            json.dump({'archive':archive.name,'verified_at':time.time(),'counts':counts,'offsite_ok':offsite_ok},out)
+            json.dump({'archive':archive.name,'verified_at':time.time(),'counts':counts,'offsite_ok':offsite is not None,'offsite_file':offsite},out)
             out.flush();os.fsync(out.fileno());os.fchmod(out.fileno(),0o600)
         os.replace(name,Path(output)/'last-verified.json')
     finally:
@@ -122,8 +122,11 @@ def mirror_backup(archive,target):
         with archive.open('rb') as source,os.fdopen(fd,'wb') as out:
             shutil.copyfileobj(source,out);out.flush();os.fsync(out.fileno());os.fchmod(out.fileno(),0o600)
         if digest(Path(name))!=digest(archive):raise RuntimeError('External backup checksum failed')
-        os.replace(name,target/archive.name)
+        destination=target/archive.name
+        os.replace(name,destination)
         prune_backups(target)
+        stat=destination.stat()
+        return {'size':stat.st_size,'mtime_ns':stat.st_mtime_ns,'ctime_ns':stat.st_ctime_ns}
     finally:
         if os.path.exists(name):os.unlink(name)
 
@@ -164,8 +167,8 @@ def create_backup(data, code, output, pause, configs=(),mirror=None):
             os.replace(partial, destination)
             publish_report(output,destination,counts)
             if mirror:
-                mirror_backup(destination,mirror)
-                publish_report(output,destination,counts,offsite_ok=True)
+                offsite=mirror_backup(destination,mirror)
+                publish_report(output,destination,counts,offsite=offsite)
             prune_backups(output)
             return destination, counts
 

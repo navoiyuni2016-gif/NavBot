@@ -1,0 +1,22 @@
+[Unit]
+Description=NavBot public Telegram Mini App listener
+After=navbot.service
+PartOf=navbot.service
+Requisite=navbot.service
+
+[Service]
+# Match the User and Group of the installed navbot.service.
+User=navbot
+Group=navbot
+WorkingDirectory=/opt/navbot
+ExecStart=/usr/bin/python3 /opt/navbot/navbot/app.py --mini-only --host 127.0.0.1 --port 8086 --db /var/lib/navbot/navbot.sqlite3
+ReadWritePaths=/var/lib/navbot
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=navbot.service

@@ -2,6 +2,18 @@
 import workflow as w
 
 
+def unlinked_candidates(db, user):
+    w.need(user, ('admin',))
+    return [dict(row) for row in db.execute("""
+        SELECT r.id, r.version, printf('NAV-%04d', r.id) AS number
+        FROM requests r LEFT JOIN tickets t ON t.id=r.ticket_id
+        WHERE r.deleted_at IS NULL
+          AND COALESCE(r.student_id,'')='' AND COALESCE(r.student_snapshot,'')=''
+          AND (r.ticket_id IS NULL OR t.status='done')
+        ORDER BY r.id DESC
+    """)]
+
+
 def remove(db, user, data):
     w.need(user, ('admin',))
     scope=data.get('scope')
@@ -20,14 +32,9 @@ def remove(db, user, data):
         row=w.get_request(db,user,target['id'])
         if row['version']!=target['version']:
             raise w.Problem('Ariza özgargan. Yangilab qayta urinib köring',409)
-        if scope == 'unlinked' and (row['student_id'] or row['student_snapshot']):
-            raise w.Problem('Talaba biriktirilgan. Röyxatni yangilang',409)
         rows.append(row)
-    if scope == 'unlinked':
-        count = db.execute("""SELECT COUNT(*) FROM requests WHERE deleted_at IS NULL
-            AND COALESCE(student_id,'')='' AND COALESCE(student_snapshot,'')=''""").fetchone()[0]
-        if count != len(rows):
-            raise w.Problem('Röyxat özgargan. Yangilab qayta urinib köring',409)
+    if scope == 'unlinked' and seen != {row['id'] for row in unlinked_candidates(db,user)}:
+        raise w.Problem('Röyxat özgargan yoki navbat faol. Yangilab qayta urinib köring',409)
     stamp=w.now()
     for row in rows:
         if row['ticket_id'] and db.execute("SELECT 1 FROM sqlite_master WHERE name='kiosk_print_jobs'").fetchone():

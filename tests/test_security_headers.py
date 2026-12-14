@@ -5,6 +5,34 @@ import re
 from test_workflow import WorkflowAcceptance
 
 class SecurityHeadersAcceptance(WorkflowAcceptance):
+    def test_staff_cookies_follow_the_trusted_proxy_scheme(self):
+        from test_workflow import Client
+        credentials={'username':'admin','password':'Navbot-Test-2026!'}
+        https={'X-Forwarded-Proto':'https'}
+        status, _, headers=self.public.request('/api/login',credentials,headers=https)
+        self.assertEqual(status,200)
+        secure=headers['Set-Cookie']
+        self.assertIn('; Secure',secure)
+        cookie=secure.split(';',1)[0]
+        status, _, headers=self.public.request('/api/profile/role',{'role':'director'},headers=https | {'Cookie':cookie})
+        self.assertEqual(status,200)
+        self.assertIn('; Secure',headers['Set-Cookie'])
+        status, _, headers=Client(self.base).request('/api/login',credentials)
+        self.assertEqual(status,200)
+        self.assertNotIn('; Secure',headers['Set-Cookie'])
+
+    def test_root_does_not_open_kiosk_and_explicit_routes_remain_available(self):
+        for host in ('172.20.30.31','navbot.tsuull.uz'):
+            status, body, headers = self.public.request('/',headers={'Host':host})
+            self.assertEqual(status,404)
+            self.assertNotIn('Location',headers)
+            self.assertNotIn('kiosk',body.lower())
+        login=self.public.request('/login')
+        self.assertEqual(login[0],200)
+        login_markup=login[1].split('function login(){',1)[1].split('mountUtilities();',1)[0]
+        self.assertFalse('href="/kiosk"' in login_markup)
+        self.assertEqual(self.public.request('/kiosk')[0],200)
+
     def test_operational_report_is_admin_only_and_has_no_credentials(self):
         status,_,_=self.public.request('/api/admin/operations')
         self.assertIn(status,(401,403))

@@ -16,19 +16,24 @@ window.NavDashboard = (() => {
         return a;
       }, Object.create(null)),
     ).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const unlinkedLabel = () => NavI18n.t("Çek olib murojaat qilmagan");
+  const unlinkedLabel = () => NavI18n.t("Talaba biriktirilmagan");
+  const noShowLabel = () => NavI18n.t("Çek olib murojaat qilmagan");
   const academicGroups = (rows, key) => {
-    const label = unlinkedLabel();
-    return groups(rows, key).sort(([a], [b]) => Number(a === label) - Number(b === label));
+    const tail = [unlinkedLabel(), noShowLabel()];
+    const rank = name => tail.indexOf(name);
+    return groups(rows, key).sort(([a], [b]) => rank(a) - rank(b));
   };
   const isUnlinked = (r) => !r.student_id && !r.student;
+  const unlinkedCategory = (r) => r.history?.some(event => event.action === "queue_no_show")
+    ? noShowLabel()
+    : unlinkedLabel();
   const academicField = (r, key, missing) => isUnlinked(r)
-    ? unlinkedLabel()
+    ? unlinkedCategory(r)
     : r.student?.[key]?.trim() || missing;
   const faculty = (r) => academicField(r, "faculty", "Fakultet noma’lum"),
     programme = (r) => r.programme_name || academicField(r, "programme", "Yo‘nalish noma’lum"),
     course = (r) =>
-      isUnlinked(r) ? unlinkedLabel() : r.student?.course ? `${r.student.course}-kurs` : "Kurs noma’lum";
+      isUnlinked(r) ? unlinkedCategory(r) : r.student?.course ? `${r.student.course}-kurs` : "Kurs noma’lum";
   // Show courses in academic order, then unknown courses and unlinked requests.
   const courseGroups = (rows) => academicGroups(rows, course).sort(([a], [b]) => {
     const rank = (name) => /^\d+-kurs$/.test(name) ? Number.parseInt(name, 10) : Infinity;

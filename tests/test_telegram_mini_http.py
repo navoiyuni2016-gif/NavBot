@@ -1,5 +1,10 @@
 import json
-from test_workflow import WorkflowAcceptance
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+from test_workflow import APP, Client, WorkflowAcceptance
 from test_telegram_mini import signed,TOKEN
 
 class TelegramMiniHTTPTests(WorkflowAcceptance):
@@ -12,6 +17,38 @@ class TelegramMiniHTTPTests(WorkflowAcceptance):
         _,_,staff_headers=self.public.request('/admin')
         self.assertEqual(staff_headers['X-Frame-Options'],'DENY');self.assertNotIn('https://telegram.org',staff_headers['Content-Security-Policy'])
         for asset in ('student.js','student.css','student-pattern.svg'):self.assertEqual(self.public.request('/assets/'+asset)[0],200)
+    def test_separate_listener_allows_only_student_resources(self):
+        self.configure()
+        with socket.socket() as listener:
+            listener.bind(('127.0.0.1',0))
+            port=listener.getsockname()[1]
+        database=Path(self.temp.name)/'test.sqlite3'
+        with subprocess.Popen([sys.executable,str(APP),'--mini-only','--port',str(port),'--db',str(database)],
+                              stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) as server:
+            try:
+                mini=Client(f'http://127.0.0.1:{port}')
+                for _ in range(100):
+                    try:
+                        if mini.request('/student')[0]==200:
+                            break
+                    except OSError:
+                        time.sleep(.05)
+                else:
+                    self.fail('Mini App listener did not start')
+                for path in ('/','/login','/admin','/kiosk','/tv','/owner','/api/settings','/api/requests','/student?demo=1'):
+                    self.assertEqual(mini.request(path)[0],404,path)
+                for path in ('/assets/student.js','/assets/student.css','/assets/national-mosaic.svg'):
+                    self.assertEqual(mini.request(path)[0],200,path)
+                brand=self.ok(mini,'/api/telegram/mini-brand')['settings']
+                self.assertEqual(set(brand),{'office','university_short','branding'})
+                self.assertEqual(mini.request('/api/ticket',{'section':0})[0],404)
+                self.assertEqual(mini.request('/api/telegram/mini',{'action':'state'})[0],401)
+                self.assertEqual(self.ok(mini,'/api/telegram/mini',{'init_data':signed(),'action':'state'}),{'linked':False,'lang':'uz'})
+                self.assertEqual(self.public.request('/login')[0],200)
+            finally:
+                server.terminate()
+                server.wait(timeout=5)
+
     def test_signed_public_api_refuses_cookie_only_and_cross_origin(self):
         self.configure()
         self.assertEqual(self.public.request('/api/telegram/mini',{'action':'state'})[0],401)

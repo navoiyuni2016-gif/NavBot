@@ -105,8 +105,11 @@ def upload(db, user, data):
 
 def download(db,user,file_id):
     w.need(user, ('admin','manager','executor','head','director'))
-    row=db.execute('SELECT * FROM attachments WHERE id=?',(file_id,)).fetchone()
+    row=db.execute('SELECT request_id,mime,name FROM attachments WHERE id=?',(file_id,)).fetchone()
     if not row:
         raise w.Problem('Fayl topilmadi',404)
-    w.get_request(db,user,row['request_id'])
-    return bytes(row['body']),row['mime'],row['name']
+    request=w.get_request(db,user,row['request_id'])
+    if not w.work_scope(user,request,db):
+        raise w.Problem('Bu faylni ko‘rish uchun vakolat yo‘q',403)
+    body=db.execute('SELECT body FROM attachments WHERE id=?',(file_id,)).fetchone()[0]
+    return bytes(body),row['mime'],row['name']

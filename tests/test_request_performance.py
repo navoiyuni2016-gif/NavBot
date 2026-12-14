@@ -35,6 +35,25 @@ class RequestLoading(unittest.TestCase):
         self.assertEqual(w.requests(self.db,executor),[])
         self.db.execute('UPDATE requests SET assignee_id=? WHERE id=1',(executor['id'],))
         self.assertEqual([r['id'] for r in w.requests(self.db,executor)],[1])
+    def test_unchanged_poll_skips_serialization_and_tracks_content_changes(self):
+        from unittest.mock import patch
+        admin=dict(self.db.execute("SELECT * FROM users WHERE username='admin'").fetchone())
+        first=app.request_snapshot(self.db,admin,None)
+        with patch.object(w,'requests',side_effect=AssertionError('Unchanged snapshot was serialized')):
+            self.assertEqual(app.request_snapshot(self.db,admin,first['revision']),
+                             {'unchanged':True,'revision':first['revision']})
+        ticket=app.mutate(self.db,'/api/ticket',{'key':str(uuid4()),'lang':'uz','section':0,'service':0},None)
+        second=app.request_snapshot(self.db,admin,first['revision'])
+        self.assertEqual(second['requests'][0]['ticket_id'],ticket['id'])
+        self.assertNotEqual(second['revision'],first['revision'])
+        self.db.execute("UPDATE requests SET student_id='100000000001' WHERE ticket_id=?",(ticket['id'],))
+        before=app.request_snapshot(self.db,admin,None)
+        self.db.execute("UPDATE students SET programme='Updated programme' WHERE hemis_id='100000000001'")
+        after=app.request_snapshot(self.db,admin,before['revision'])
+        self.assertEqual(after['requests'][0]['student']['programme'],'Updated programme')
+        manager=dict(self.db.execute("SELECT * FROM users WHERE username='manager'").fetchone())
+        self.assertIn('requests',app.request_snapshot(self.db,manager,after['revision']))
+
     def test_audit_request_lookup_does_not_scan_the_whole_journal(self):
         plan=[r['detail'] for r in self.db.execute("EXPLAIN QUERY PLAN SELECT id FROM audit WHERE request_ref=?",('example',))]
         self.assertTrue(any('SEARCH' in row and 'request_ref' in row for row in plan),plan)
