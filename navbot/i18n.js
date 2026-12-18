@@ -322,6 +322,7 @@ Menejer / mas’ul|Менеджер / исполнитель|Manager / assignee
 Muddat|Срок|Deadline
 Tanlangan davrda ma’lumot yöq.|Нет данных за выбранный период.|No data for the selected period.
 Hali ma’lumot yöq.|Данных пока нет.|No data yet.
+Murojaatlar soni|Число обращений|Request count
 Murojaatlar soni kunlar böyiça|Число обращений по дням|Requests per day
 Lokal yuklangan baza. LMS sinxronizatsiyasi hali ulanmagan.|Локально загруженная база. Синхронизация с LMS пока не подключена.|Locally imported data. LMS synchronization is not connected yet.
 F.I.Ş., HEMIS ID, guruh…|Ф.И.О., HEMIS ID, группа…|Full name, HEMIS ID, group…
